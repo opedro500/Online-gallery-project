@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natalart - Login</title>
+    <link rel="stylesheet" href="assets/style/index.css">
+    <link rel="stylesheet" href="assets/style/login.css">
+</head>
+<body>
+    <main id="login-section">
+        <div class="login-container">
+            <h1>Entrar na Natalart</h1>
+            
+            <form id="loginForm">
+                <div class="input-field-form">
+                    <label for="email">E-mail</label>
+                    <input type="email" id="email" placeholder="O seu e-mail" required>
+                </div>
+
+                <div class="input-field-form">
+                    <label for="password">Palavra-passe</label>
+                    <input type="password" id="password" placeholder="A sua palavra-passe" required>
+                </div>
+
+                <button type="submit" id="login-btn" class="on-aim">Entrar</button>
+            </form>
+            <p id="errorMsg" class="error-message"></p>
+            <p class="register-link">Ainda não tem conta? <a href="/register.html">Registar-se</a></p>
+        </div>
+    </main>
+
+    <script src="assets/js/index.js"></script>
+    <script src="assets/js/login.js"></script>
+</body>
+</html>

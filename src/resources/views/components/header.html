@@ -1,12 +1,13 @@
 <header>
     <nav>
         <ul class="nav-menu-box">
-            <li id="home-link"><a href="/">Natalart</a></li>
+            <li id="home-link"><a href="/home">Natalart</a></li>
 
             <div id="nav-items-links-box">
                 <li class="nav-item-link"><a href="#gallery-section">Galeria</a></li>
                 <li class="nav-item-link"><a href="#news-section">Novidades</a></li>
                 <li class="nav-item-link"><a href="#footer-right-box">Suporte</a></li>
+                <li class="nav-item-link" id="admin-nav-link" style="display: none;"><a href="/admin">Admin</a></li>
             </div>
         </ul>
     </nav>
@@ -19,11 +20,15 @@
     </form>
 
     <div id="user-menu-box">
+        <span id="user-greeting" style="font-size: 0.9rem; font-weight: 500; margin-right: 6px;"></span>
         <div class="user-menu-link on-aim">
-            <a href="/profile.html"><i class="fa-solid fa-user"></i></a>
+            <a href="/profile" title="Perfil"><i class="fa-solid fa-user"></i></a>
         </div>
         <div class="user-menu-link on-aim">
-            <a href="/cart.html"><i class="fa-solid fa-cart-shopping"></i></a>
+            <a href="/cart" title="Carrinho"><i class="fa-solid fa-cart-shopping"></i></a>
+        </div>
+        <div class="user-menu-link on-aim">
+            <a href="#" id="logout-link" title="Sair"><i class="fa-solid fa-right-from-bracket"></i></a>
         </div>
     </div>
 </header>

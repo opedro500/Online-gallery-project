@@ -1,9 +1,8 @@
 const Artwork = require('../models/Artwork');
-const User = require('../models/User');
 
 exports.getArtworks = async (req, res) => {
     try {
-        const artworks = await Artwork.find().populate('seller', 'name');
+        const artworks = await Artwork.find().populate('seller', 'name district avatarUrl');
         res.json(artworks);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -12,7 +11,19 @@ exports.getArtworks = async (req, res) => {
 
 exports.createArtwork = async (req, res) => {
     try {
-        const newArtwork = new Artwork(req.body);
+        const { title, description, price, category, imageUrl } = req.body;
+        const isAdmin = req.user.roles.includes('admin');
+        const sellerId = isAdmin && req.body.seller ? req.body.seller : req.user._id;
+
+        const newArtwork = new Artwork({
+            title,
+            description,
+            price,
+            category,
+            imageUrl,
+            seller: sellerId
+        });
+
         const savedArtwork = await newArtwork.save();
         res.status(201).json(savedArtwork);
     } catch (error) {

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natalart - Minhas Obras</title>
+    <link rel="stylesheet" href="/assets/style/index.css">
+    <link rel="stylesheet" href="/assets/style/profile.css">
+</head>
+
+<body>
+    <div id="header-container"></div>
+
+    <main class="panel-page">
+        <div class="panel-header">
+            <h1>Painel do Artista — Minhas Obras</h1>
+            <div class="btn-group">
+                <a href="/profile" class="btn-secondary">Meu Perfil</a>
+                <a href="/home" class="btn-secondary">Voltar à Galeria</a>
+            </div>
+        </div>
+
+        <section class="panel-card">
+            <h2 id="formTitle">Publicar Nova Obra</h2>
+
+            <form id="artworkForm" class="panel-form">
+                <input type="hidden" id="artworkId">
+
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="title">Título da obra *</label>
+                        <input type="text" id="title" placeholder="Ex.: Pôr do Sol em Ponta Negra" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="category">Categoria *</label>
+                        <select id="category" required>
+                            <option value="">Selecione...</option>
+                            <option value="Paintings">Pinturas (Paintings)</option>
+                            <option value="Photography">Fotografia (Photography)</option>
+                            <option value="Illustrations">Ilustrações (Illustrations)</option>
+                            <option value="Architecture">Arquitetura (Architecture)</option>
+                            <option value="Sculptures">Esculturas (Sculptures)</option>
+                            <option value="Drawings">Desenhos (Drawings)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="price">Preço (R$) *</label>
+                        <input type="number" id="price" min="0" step="0.01" placeholder="250.00" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="status">Status</label>
+                        <select id="status">
+                            <option value="available">Disponível</option>
+                            <option value="sold">Vendida</option>
+                            <option value="inactive">Inativa</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="dimensions">Dimensões</label>
+                        <input type="text" id="dimensions" placeholder="Ex.: 60x80 cm">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="year">Ano</label>
+                        <input type="number" id="year" min="1900" max="2100" placeholder="2026">
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="description">Descrição *</label>
+                    <textarea id="description" placeholder="Descreva técnica, materiais e inspiração da obra..." required></textarea>
+                </div>
+
+                <div class="form-field">
+                    <label for="image">Imagem da obra (JPG, PNG ou WEBP - máx. 5MB) *</label>
+                    <input type="file" id="image" accept="image/jpeg,image/png,image/webp">
+                    <img id="imagePreview" class="image-preview" alt="Pré-visualização da obra">
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn-primary" id="submitArtworkBtn">Publicar Obra</button>
+                    <button type="button" class="btn-secondary" id="cancelEditBtn" style="display: none;">Cancelar Edição</button>
+                </div>
+
+                <p id="artworkMsg" class="feedback-msg"></p>
+            </form>
+        </section>
+
+        <section style="margin-top: 40px;">
+            <h2>Obras Publicadas</h2>
+            <div id="myArtworksList" class="artworks-list"></div>
+        </section>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/js/all.min.js"
+        integrity="sha512-6sSYJqDreZRZGkJ3b+YfdhB3MzmuP9R7X1QZ6g5aIXhRvR1Y/N/P47jmnkENm7YL3oqsmI6AK+V6AD99uWDnIw=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/assets/js/index.js"></script>
+    <script src="/assets/js/seller.js"></script>
+</body>
+
+</html>

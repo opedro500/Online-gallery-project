@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natalart - Meu Perfil</title>
+    <link rel="stylesheet" href="/assets/style/index.css">
+    <link rel="stylesheet" href="/assets/style/profile.css">
+</head>
+
+<body>
+    <div id="header-container"></div>
+
+    <main class="panel-page">
+        <div class="panel-header">
+            <h1>Meu Perfil</h1>
+            <div class="btn-group">
+                <a href="/seller" id="go-seller-btn" class="btn-primary" style="display: none;">
+                    <i class="fa-solid fa-palette"></i> Gerenciar Minhas Obras
+                </a>
+                <a href="/home" class="btn-secondary">Voltar à Galeria</a>
+            </div>
+        </div>
+
+        <div class="panel-grid">
+            <section class="panel-card">
+                <div class="profile-summary">
+                    <img id="avatarPreview" class="profile-avatar" src="/assets/images/catedral.jpg" alt="Avatar">
+                    <div>
+                        <h2 id="profileName">Carregando...</h2>
+                        <p id="profileEmail"></p>
+                        <div id="roleBadges" class="role-badges"></div>
+                    </div>
+                </div>
+
+                <form id="profileForm" class="panel-form">
+                    <div class="form-field">
+                        <label for="name">Nome</label>
+                        <input type="text" id="name" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="district">Bairro (Natal)</label>
+                        <input type="text" id="district" placeholder="Ex.: Candelária, Lagoa Nova, Tirol">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="bio">Biografia</label>
+                        <textarea id="bio" placeholder="Conte um pouco sobre você ou sua arte..."></textarea>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="avatar">Foto de perfil (JPG, PNG ou WEBP - máx. 2MB)</label>
+                        <input type="file" id="avatar" accept="image/jpeg,image/png,image/webp">
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="saveProfileBtn">Salvar alterações</button>
+                    <p id="profileMsg" class="feedback-msg"></p>
+                </form>
+            </section>
+
+            <section class="panel-card" id="becomeArtistCard">
+                <h2>Quero ser Artista na Natalart</h2>
+                <p>
+                    Ao ativar o perfil de artista, você continua podendo comprar normalmente e ganha acesso
+                    ao painel para publicar, editar e vender suas próprias obras na galeria.
+                </p>
+
+                <form id="becomeArtistForm" class="panel-form">
+                    <div class="form-field">
+                        <label for="artistDistrict">Seu bairro em Natal *</label>
+                        <input type="text" id="artistDistrict" placeholder="Ex.: Ponta Negra, Tirol, Candelária" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="artistBio">Sobre seu trabalho artístico</label>
+                        <textarea id="artistBio" placeholder="Fale sobre suas técnicas, inspirações e estilo..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="becomeArtistBtn">
+                        <i class="fa-solid fa-paintbrush"></i> Ativar Perfil de Artista
+                    </button>
+                    <p id="artistMsg" class="feedback-msg"></p>
+                </form>
+            </section>
+
+            <section class="panel-card" id="alreadyArtistCard" style="display: none;">
+                <h2>Perfil de Artista Ativo</h2>
+                <p>
+                    Você já está habilitado como artista na Natalart! Publique novas obras,
+                    atualize preços e acompanhe seu catálogo no painel do artista.
+                </p>
+                <div class="btn-group">
+                    <a href="/seller" class="btn-primary">
+                        <i class="fa-solid fa-palette"></i> Ir para Minhas Obras
+                    </a>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/js/all.min.js"
+        integrity="sha512-6sSYJqDreZRZGkJ3b+YfdhB3MzmuP9R7X1QZ6g5aIXhRvR1Y/N/P47jmnkENm7YL3oqsmI6AK+V6AD99uWDnIw=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/assets/js/index.js"></script>
+    <script src="/assets/js/profile.js"></script>
+</body>
+
+</html>

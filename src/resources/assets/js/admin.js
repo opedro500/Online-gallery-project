@@ -281,10 +281,11 @@ document.getElementById('editUserForm').addEventListener('submit', async (e) => 
 async function toggleUserActiveById(user) {
     const isCurrentlyActive = user.isActive !== false;
     const nextState = !isCurrentlyActive;
-    const extra =
-        isCurrentlyActive && user.artworksCount
-            ? `\n\nAs obras disponíveis deste usuário serão marcadas como inativas, mantendo todo o histórico de pedidos intacto.`
-            : '';
+    const extra = isCurrentlyActive
+        ? `\n\nPedidos em andamento vinculados a este usuário serão cancelados${
+              user.artworksCount ? ' e suas obras disponíveis ficarão inativas' : ''
+          }.`
+        : '';
 
     const confirmed = await window.NatalartPopup.confirm({
         title: isCurrentlyActive ? 'Desativar Usuário' : 'Reativar Usuário',

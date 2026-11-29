@@ -71,7 +71,7 @@ exports.getArtworkById = async (req, res) => {
 
 exports.createArtwork = async (req, res) => {
     try {
-        const { title, description, price, category, status, dimensions, year } = req.body;
+        const { title, description, price, category, status, dimensions, year, quantity } = req.body;
         const imageUrl = req.file ? `/uploads/artworks/${req.file.filename}` : req.body.imageUrl;
 
         if (!imageUrl) {
@@ -84,6 +84,12 @@ exports.createArtwork = async (req, res) => {
             return res.status(400).json({ error: 'Preço inválido.' });
         }
 
+        const parsedQuantity = quantity !== undefined && quantity !== '' ? parseInt(quantity, 10) : 1;
+        if (Number.isNaN(parsedQuantity) || parsedQuantity < 0) {
+            if (req.file) removeLocalUpload(imageUrl);
+            return res.status(400).json({ error: 'Quantidade inválida.' });
+        }
+
         const isAdmin = req.user.roles.includes('admin');
         if (isAdmin && !req.body.seller) {
             if (req.file) removeLocalUpload(imageUrl);
@@ -91,6 +97,10 @@ exports.createArtwork = async (req, res) => {
         }
 
         const sellerId = isAdmin ? req.body.seller : req.user._id;
+        let finalStatus = status || 'available';
+        if (parsedQuantity === 0 && finalStatus !== 'inactive') {
+            finalStatus = 'sold';
+        }
 
         const newArtwork = new Artwork({
             title,
@@ -98,7 +108,8 @@ exports.createArtwork = async (req, res) => {
             price: parsedPrice,
             category,
             imageUrl,
-            status: status || 'available',
+            quantity: parsedQuantity,
+            status: finalStatus,
             dimensions: dimensions || '',
             year: year ? Number(year) : undefined,
             seller: sellerId
@@ -145,6 +156,21 @@ exports.updateArtwork = async (req, res) => {
                 return res.status(400).json({ error: 'Preço inválido.' });
             }
             artwork.price = parsedPrice;
+        }
+
+        if (req.body.quantity !== undefined && req.body.quantity !== '') {
+            const parsedQuantity = parseInt(req.body.quantity, 10);
+            if (Number.isNaN(parsedQuantity) || parsedQuantity < 0) {
+                if (req.file) removeLocalUpload(`/uploads/artworks/${req.file.filename}`);
+                return res.status(400).json({ error: 'Quantidade inválida.' });
+            }
+            artwork.quantity = parsedQuantity;
+        }
+
+        if (artwork.quantity === 0 && artwork.status !== 'inactive') {
+            artwork.status = 'sold';
+        } else if (artwork.quantity > 0 && artwork.status === 'sold' && req.body.status !== 'sold') {
+            artwork.status = 'available';
         }
 
         if (req.body.year !== undefined) {

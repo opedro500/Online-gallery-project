@@ -8,6 +8,7 @@ const connectDB = require('./config/db');
 
 const artworkRoutes = require('./routes/artworkRoutes');
 const userRoutes = require('./routes/userRoutes');
+const orderRoutes = require('./routes/orderRoutes');
 const {
     authenticatePage,
     authorizePage,
@@ -31,6 +32,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // Rotas da API
 app.use('/api/artworks', artworkRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/orders', orderRoutes);
 
 // Rotas de páginas (com proteção real no servidor via cookie JWT httpOnly)
 app.get('/', (req, res) => {
@@ -47,6 +49,14 @@ app.get(['/register', '/register.html'], redirectIfAuthenticated, (req, res) => 
 
 app.get(['/home', '/home.html'], authenticatePage, authorizePage('buyer', 'seller'), (req, res) => {
     res.sendFile(path.join(viewsDir, 'home.html'));
+});
+
+app.get(['/artwork', '/artwork.html'], authenticatePage, authorizePage('buyer', 'seller'), (req, res) => {
+    res.sendFile(path.join(viewsDir, 'artwork.html'));
+});
+
+app.get(['/cart', '/cart.html'], authenticatePage, authorizePage('buyer', 'seller'), (req, res) => {
+    res.sendFile(path.join(viewsDir, 'cart.html'));
 });
 
 app.get(['/profile', '/profile.html'], authenticatePage, authorizePage('buyer', 'seller'), (req, res) => {

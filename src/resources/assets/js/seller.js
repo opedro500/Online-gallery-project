@@ -1,6 +1,15 @@
+const CATEGORY_LABELS = {
+    Paintings: 'Pinturas',
+    Photography: 'Fotografia',
+    Illustrations: 'Ilustrações',
+    Architecture: 'Arquitetura',
+    Sculptures: 'Esculturas',
+    Drawings: 'Desenhos'
+};
+
 const STATUS_LABELS = {
     available: 'Disponível',
-    sold: 'Vendida',
+    sold: 'Esgotada',
     inactive: 'Inativa'
 };
 
@@ -43,6 +52,7 @@ function startEdit(artwork) {
     document.getElementById('title').value = artwork.title || '';
     document.getElementById('category').value = artwork.category || '';
     document.getElementById('price').value = artwork.price ?? '';
+    document.getElementById('quantity').value = artwork.quantity ?? 1;
     document.getElementById('status').value = artwork.status || 'available';
     document.getElementById('dimensions').value = artwork.dimensions || '';
     document.getElementById('year').value = artwork.year || '';
@@ -56,11 +66,19 @@ function startEdit(artwork) {
     formTitle.textContent = 'Editar Obra';
     submitBtn.textContent = 'Salvar Alterações';
     cancelEditBtn.style.display = 'inline-flex';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const formSection = document.getElementById('artworkFormSection');
+    if (formSection) formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function deleteArtworkById(id) {
-    if (!confirm('Tem certeza que deseja excluir esta obra?')) return;
+    const confirmed = await window.NatalartPopup.confirm({
+        title: 'Excluir Obra',
+        message: 'Tem certeza que deseja excluir esta obra? Esta ação não pode ser desfeita.',
+        confirmText: 'Excluir',
+        cancelText: 'Cancelar',
+        danger: true
+    });
+    if (!confirmed) return;
 
     const response = await fetch(`/api/artworks/${id}`, { method: 'DELETE' });
     const data = await response.json();
@@ -69,7 +87,11 @@ async function deleteArtworkById(id) {
         if (artworkIdInput.value === id) resetForm();
         await loadMyArtworks();
     } else {
-        alert(data.error || 'Erro ao excluir obra.');
+        await window.NatalartPopup.alert({
+            title: 'Erro ao excluir',
+            message: data.error || 'Erro ao excluir obra.',
+            type: 'error'
+        });
     }
 }
 
@@ -91,15 +113,19 @@ function renderArtworks(artworks) {
             currency: 'BRL'
         });
 
+        const qty = art.quantity ?? 1;
         card.innerHTML = `
             <img src="${art.imageUrl}" alt="${art.title}">
             <div class="artwork-card-body">
                 <h3>${art.title}</h3>
                 <div class="artwork-meta">
-                    <span>${art.category}</span>
+                    <span>${CATEGORY_LABELS[art.category] || art.category}</span>
                     <span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span>
                 </div>
-                <p class="artwork-price">${formattedPrice}</p>
+                <div class="artwork-meta">
+                    <span class="artwork-price">${formattedPrice}</span>
+                    <span>Estoque: <strong>${qty}</strong></span>
+                </div>
                 <div class="artwork-actions">
                     <button type="button" class="btn-secondary edit-btn">Editar</button>
                     <button type="button" class="btn-danger delete-btn">Excluir</button>
@@ -148,6 +174,7 @@ artworkForm.addEventListener('submit', async (e) => {
         formData.append('title', document.getElementById('title').value.trim());
         formData.append('category', document.getElementById('category').value);
         formData.append('price', document.getElementById('price').value);
+        formData.append('quantity', document.getElementById('quantity').value);
         formData.append('status', document.getElementById('status').value);
         formData.append('dimensions', document.getElementById('dimensions').value.trim());
         const yearVal = document.getElementById('year').value;

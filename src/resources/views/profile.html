@@ -7,6 +7,7 @@
     <title>Natalart - Meu Perfil</title>
     <link rel="stylesheet" href="/assets/style/index.css">
     <link rel="stylesheet" href="/assets/style/profile.css">
+    <link rel="stylesheet" href="/assets/style/ecommerce.css">
 </head>
 
 <body>
@@ -98,6 +99,16 @@
                 </div>
             </section>
         </div>
+
+        <section id="purchases-section" class="orders-section">
+            <h2>Minhas Compras</h2>
+            <div id="purchasesList" class="orders-list"></div>
+        </section>
+
+        <section id="sales-section" class="orders-section" style="display: none;">
+            <h2>Minhas Vendas</h2>
+            <div id="salesList" class="orders-list"></div>
+        </section>
     </main>
 
     <div id="footer-container"></div>
@@ -105,6 +116,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/js/all.min.js"
         integrity="sha512-6sSYJqDreZRZGkJ3b+YfdhB3MzmuP9R7X1QZ6g5aIXhRvR1Y/N/P47jmnkENm7YL3oqsmI6AK+V6AD99uWDnIw=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/assets/js/popup.js"></script>
     <script src="/assets/js/index.js"></script>
     <script src="/assets/js/profile.js"></script>
 </body>

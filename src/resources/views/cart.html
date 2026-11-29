@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natalart - Carrinho</title>
+    <link rel="stylesheet" href="/assets/style/index.css">
+    <link rel="stylesheet" href="/assets/style/profile.css">
+    <link rel="stylesheet" href="/assets/style/ecommerce.css">
+</head>
+
+<body>
+    <div id="header-container"></div>
+
+    <main class="panel-page">
+        <div class="panel-header">
+            <h1>Meu Carrinho</h1>
+            <a href="/home#gallery-section" class="btn-secondary">Continuar Explorando</a>
+        </div>
+
+        <div id="checkoutSuccessBox" class="panel-card" style="display: none; margin-bottom: 24px;">
+            <h2><i class="fa-solid fa-circle-check" style="color: #2e7d32;"></i> Compra realizada com sucesso!</h2>
+            <p id="checkoutSuccessText"></p>
+            <div class="btn-group">
+                <a href="/profile#purchases-section" class="btn-primary">Ver Minhas Compras</a>
+                <a href="/home#gallery-section" class="btn-secondary">Voltar à Galeria</a>
+            </div>
+        </div>
+
+        <div class="cart-grid" id="cartGrid">
+            <section>
+                <div id="cartItemsList" class="cart-items-list"></div>
+            </section>
+
+            <aside class="panel-card" id="checkoutCard">
+                <h2>Resumo e Entrega</h2>
+
+                <div class="cart-total-row">
+                    <span>Total</span>
+                    <span id="cartTotalValue">R$ 0,00</span>
+                </div>
+
+                <form id="checkoutForm" class="panel-form">
+                    <div class="form-field">
+                        <label for="street">Endereço (Rua e número) *</label>
+                        <input type="text" id="street" placeholder="Ex.: Av. Eng. Roberto Freire, 123" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label for="neighborhood">Bairro *</label>
+                            <input type="text" id="neighborhood" placeholder="Ex.: Capim Macio" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="city">Cidade</label>
+                            <input type="text" id="city" value="Natal - RN">
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="notes">Observações</label>
+                        <textarea id="notes" placeholder="Ponto de referência ou instrução de entrega..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="checkoutBtn">Finalizar Compra</button>
+                    <p id="checkoutMsg" class="feedback-msg"></p>
+                </form>
+            </aside>
+        </div>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/js/all.min.js"
+        integrity="sha512-6sSYJqDreZRZGkJ3b+YfdhB3MzmuP9R7X1QZ6g5aIXhRvR1Y/N/P47jmnkENm7YL3oqsmI6AK+V6AD99uWDnIw=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/assets/js/popup.js"></script>
+    <script src="/assets/js/index.js"></script>
+    <script src="/assets/js/cart.js"></script>
+</body>
+
+</html>

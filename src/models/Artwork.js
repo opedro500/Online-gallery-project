@@ -10,6 +10,7 @@ const artworkSchema = new mongoose.Schema({
         enum: ['Paintings', 'Photography', 'Illustrations', 'Architecture', 'Sculptures', 'Drawings']
     },
     imageUrl: { type: String, required: true },
+    quantity: { type: Number, required: true, default: 1, min: [0, 'A quantidade não pode ser negativa.'] },
     status: {
         type: String,
         enum: ['available', 'sold', 'inactive'],

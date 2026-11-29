@@ -12,9 +12,9 @@
         </ul>
     </nav>
 
-    <form>
+    <form id="header-search-form">
         <div class="input-field">
-            <input type="text" placeholder="Procurar...">
+            <input type="text" id="header-search-input" placeholder="Procurar obras...">
             <button id="search-button" class="on-aim" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
         </div>
     </form>
@@ -24,8 +24,11 @@
         <div class="user-menu-link on-aim">
             <a href="/profile" title="Perfil"><i class="fa-solid fa-user"></i></a>
         </div>
-        <div class="user-menu-link on-aim">
-            <a href="/cart" title="Carrinho"><i class="fa-solid fa-cart-shopping"></i></a>
+        <div class="user-menu-link on-aim" style="position: relative;">
+            <a href="/cart" title="Carrinho">
+                <i class="fa-solid fa-cart-shopping"></i>
+                <span id="cart-count-badge" class="cart-badge" style="display: none;">0</span>
+            </a>
         </div>
         <div class="user-menu-link on-aim">
             <a href="#" id="logout-link" title="Sair"><i class="fa-solid fa-right-from-bracket"></i></a>

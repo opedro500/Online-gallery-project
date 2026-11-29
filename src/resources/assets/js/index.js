@@ -1,3 +1,54 @@
+const CART_STORAGE_KEY = 'natalart_cart';
+
+window.NatalartCart = {
+    getCart() {
+        try {
+            const raw = localStorage.getItem(CART_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    },
+    saveCart(items) {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+        this.updateCartBadge();
+    },
+    hasInCart(artworkId) {
+        return this.getCart().some((item) => String(item.id) === String(artworkId));
+    },
+    addToCart(artwork) {
+        const items = this.getCart();
+        if (items.some((item) => String(item.id) === String(artwork.id))) {
+            return false;
+        }
+        items.push({
+            id: artwork.id,
+            title: artwork.title,
+            price: Number(artwork.price),
+            imageUrl: artwork.imageUrl,
+            sellerName: artwork.sellerName || 'Artista',
+            category: artwork.category || ''
+        });
+        this.saveCart(items);
+        return true;
+    },
+    removeFromCart(artworkId) {
+        const items = this.getCart().filter((item) => String(item.id) !== String(artworkId));
+        this.saveCart(items);
+    },
+    clearCart() {
+        this.saveCart([]);
+    },
+    updateCartBadge() {
+        const badge = document.getElementById('cart-count-badge');
+        if (!badge) return;
+        const count = this.getCart().length;
+        badge.textContent = String(count);
+        badge.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+};
+
 if (typeof Swiper !== 'undefined' && document.querySelector('.mySwiper')) {
     new Swiper('.mySwiper', {
         loop: true,
@@ -32,6 +83,28 @@ async function initAuthHeader() {
     const userGreeting = document.getElementById('user-greeting');
     const sellerNavLink = document.getElementById('seller-nav-link');
     const adminNavLink = document.getElementById('admin-nav-link');
+    const searchForm = document.getElementById('header-search-form');
+    const searchInput = document.getElementById('header-search-input');
+
+    window.NatalartCart.updateCartBadge();
+
+    if (searchForm && searchInput) {
+        const currentQuery = new URLSearchParams(window.location.search).get('q');
+        if (currentQuery) searchInput.value = currentQuery;
+
+        searchForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const q = searchInput.value.trim();
+            if (typeof window.onNatalartSearch === 'function') {
+                window.onNatalartSearch(q);
+                const gallery = document.getElementById('gallery-section');
+                if (gallery) gallery.scrollIntoView({ behavior: 'smooth' });
+            } else {
+                const target = q ? `/home?q=${encodeURIComponent(q)}#gallery-section` : '/home#gallery-section';
+                window.location.href = target;
+            }
+        });
+    }
 
     if (logoutLink) {
         logoutLink.addEventListener('click', async (e) => {
@@ -59,7 +132,7 @@ async function initAuthHeader() {
         }
 
         if (Array.isArray(user?.roles)) {
-            if (sellerNavLink && (user.roles.includes('seller') || user.roles.includes('admin'))) {
+            if (sellerNavLink && user.roles.includes('seller')) {
                 sellerNavLink.style.display = 'flex';
             }
             if (adminNavLink && user.roles.includes('admin')) {

@@ -126,7 +126,7 @@ async function loadPurchases() {
                             <div>
                                 <strong>${item.title} (${item.quantity || 1}x)</strong>
                                 <p style="font-size: 0.85rem; color: #555;">
-                                    Artista: ${item.seller?.name || 'Natalart'} • ${formatCurrency(item.price)}
+                                    Artista: ${item.seller?.name || 'Desconhecido'} • ${formatCurrency(item.price)}
                                 </p>
                             </div>
                         </div>

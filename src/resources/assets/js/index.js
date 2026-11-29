@@ -30,6 +30,7 @@ async function loadComponent(elementId, path) {
 async function initAuthHeader() {
     const logoutLink = document.getElementById('logout-link');
     const userGreeting = document.getElementById('user-greeting');
+    const sellerNavLink = document.getElementById('seller-nav-link');
     const adminNavLink = document.getElementById('admin-nav-link');
 
     if (logoutLink) {
@@ -57,8 +58,13 @@ async function initAuthHeader() {
             userGreeting.textContent = `Olá, ${firstName}`;
         }
 
-        if (adminNavLink && Array.isArray(user?.roles) && user.roles.includes('admin')) {
-            adminNavLink.style.display = 'block';
+        if (Array.isArray(user?.roles)) {
+            if (sellerNavLink && (user.roles.includes('seller') || user.roles.includes('admin'))) {
+                sellerNavLink.style.display = 'flex';
+            }
+            if (adminNavLink && user.roles.includes('admin')) {
+                adminNavLink.style.display = 'flex';
+            }
         }
     } catch (error) {
         console.error('Erro ao verificar usuário autenticado:', error);

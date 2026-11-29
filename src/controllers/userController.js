@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { removeLocalUpload } = require('../config/upload');
 
 const COOKIE_OPTIONS = {
     httpOnly: true,
@@ -121,6 +122,103 @@ exports.getMe = (req, res) => {
             district: req.user.district
         }
     });
+};
+
+exports.updateMe = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+        if (!user) {
+            return res.status(404).json({ error: 'Usuário não encontrado.' });
+        }
+
+        if (req.body.name !== undefined) {
+            const trimmedName = String(req.body.name).trim();
+            if (!trimmedName) {
+                return res.status(400).json({ error: 'O nome não pode ficar vazio.' });
+            }
+            user.name = trimmedName;
+        }
+
+        if (req.body.bio !== undefined) {
+            user.bio = String(req.body.bio).trim();
+        }
+
+        if (req.body.district !== undefined) {
+            user.district = String(req.body.district).trim();
+        }
+
+        if (req.file) {
+            const oldAvatar = user.avatarUrl;
+            user.avatarUrl = `/uploads/avatars/${req.file.filename}`;
+            removeLocalUpload(oldAvatar);
+        }
+
+        await user.save();
+
+        res.json({
+            message: 'Perfil atualizado com sucesso.',
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                roles: user.roles,
+                avatarUrl: user.avatarUrl,
+                bio: user.bio,
+                district: user.district
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
+exports.becomeArtist = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+        if (!user) {
+            return res.status(404).json({ error: 'Usuário não encontrado.' });
+        }
+
+        const district = req.body.district !== undefined ? String(req.body.district).trim() : user.district;
+        const bio = req.body.bio !== undefined ? String(req.body.bio).trim() : user.bio;
+
+        if (!district) {
+            return res.status(400).json({ error: 'Informe seu bairro para ativar o perfil de artista.' });
+        }
+
+        user.district = district;
+        user.bio = bio;
+
+        if (!user.roles.includes('seller')) {
+            user.roles.push('seller');
+        }
+
+        await user.save();
+
+        const token = jwt.sign(
+            { userId: user._id, roles: user.roles },
+            process.env.JWT_SECRET,
+            { expiresIn: '1d' }
+        );
+
+        res.cookie('token', token, COOKIE_OPTIONS);
+
+        res.json({
+            message: 'Parabéns! Seu perfil de artista foi ativado.',
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                roles: user.roles,
+                avatarUrl: user.avatarUrl,
+                bio: user.bio,
+                district: user.district
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 };
 
 exports.getUsers = async (req, res) => {

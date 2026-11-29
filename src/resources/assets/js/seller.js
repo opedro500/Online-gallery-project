@@ -71,7 +71,14 @@ function startEdit(artwork) {
 }
 
 async function deleteArtworkById(id) {
-    if (!confirm('Tem certeza que deseja excluir esta obra?')) return;
+    const confirmed = await window.NatalartPopup.confirm({
+        title: 'Excluir Obra',
+        message: 'Tem certeza que deseja excluir esta obra? Esta ação não pode ser desfeita.',
+        confirmText: 'Excluir',
+        cancelText: 'Cancelar',
+        danger: true
+    });
+    if (!confirmed) return;
 
     const response = await fetch(`/api/artworks/${id}`, { method: 'DELETE' });
     const data = await response.json();
@@ -80,7 +87,11 @@ async function deleteArtworkById(id) {
         if (artworkIdInput.value === id) resetForm();
         await loadMyArtworks();
     } else {
-        alert(data.error || 'Erro ao excluir obra.');
+        await window.NatalartPopup.alert({
+            title: 'Erro ao excluir',
+            message: data.error || 'Erro ao excluir obra.',
+            type: 'error'
+        });
     }
 }
 

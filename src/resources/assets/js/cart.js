@@ -16,11 +16,9 @@ function renderCart() {
     if (!items.length) {
         list.innerHTML = '<div class="empty-state">Seu carrinho está vazio. Explore a galeria para adicionar obras!</div>';
         totalEl.textContent = formatPrice(0);
-        checkoutBtn.disabled = true;
         return;
     }
 
-    checkoutBtn.disabled = false;
     let total = 0;
 
     items.forEach((item) => {
@@ -76,10 +74,30 @@ function renderCart() {
     totalEl.textContent = formatPrice(total);
 }
 
+async function showEmptyCartPopup() {
+    await window.NatalartPopup.alert({
+        title: 'Carrinho vazio',
+        message: 'Adicione pelo menos uma obra ao carrinho antes de finalizar a compra.',
+        type: 'warning',
+        okText: 'Fechar',
+        actionLink: { label: 'Explorar Galeria', href: '/home#gallery-section' }
+    });
+}
+
+document.getElementById('checkoutBtn').addEventListener('click', (e) => {
+    if (window.NatalartCart.getCart().length === 0) {
+        e.preventDefault();
+        showEmptyCartPopup();
+    }
+});
+
 document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const items = window.NatalartCart.getCart();
-    if (!items.length) return;
+    if (!items.length) {
+        await showEmptyCartPopup();
+        return;
+    }
 
     const msg = document.getElementById('checkoutMsg');
     const btn = document.getElementById('checkoutBtn');
@@ -124,7 +142,7 @@ document.getElementById('checkoutForm').addEventListener('submit', async (e) => 
         msg.textContent = 'Erro de comunicação com o servidor.';
     } finally {
         btn.textContent = 'Finalizar Compra';
-        btn.disabled = window.NatalartCart.getCart().length === 0;
+        btn.disabled = false;
     }
 });
 

@@ -275,14 +275,25 @@ async function deleteUserById(user) {
     const extra = user.artworksCount
         ? `\n\nAtenção: as ${user.artworksCount} obra(s) vinculadas a este usuário também serão excluídas.`
         : '';
-    if (!confirm(`Deseja realmente excluir o usuário "${user.name}"?${extra}`)) return;
+    const confirmed = await window.NatalartPopup.confirm({
+        title: 'Excluir Usuário',
+        message: `Deseja realmente excluir o usuário "${user.name}"?${extra}`,
+        confirmText: 'Excluir',
+        cancelText: 'Cancelar',
+        danger: true
+    });
+    if (!confirmed) return;
 
     const res = await fetch(`/api/users/${user._id}`, { method: 'DELETE' });
     const data = await res.json();
     if (res.ok) {
         await Promise.all([loadUsers(), loadStats(), loadArtworks()]);
     } else {
-        alert(data.error || 'Erro ao excluir usuário.');
+        await window.NatalartPopup.alert({
+            title: 'Erro ao excluir',
+            message: data.error || 'Erro ao excluir usuário.',
+            type: 'error'
+        });
     }
 }
 
@@ -440,14 +451,25 @@ document.getElementById('adminArtworkForm').addEventListener('submit', async (e)
 });
 
 async function deleteArtworkById(id) {
-    if (!confirm('Tem certeza que deseja excluir esta obra?')) return;
+    const confirmed = await window.NatalartPopup.confirm({
+        title: 'Excluir Obra',
+        message: 'Tem certeza que deseja excluir esta obra? Esta ação não pode ser desfeita.',
+        confirmText: 'Excluir',
+        cancelText: 'Cancelar',
+        danger: true
+    });
+    if (!confirmed) return;
 
     const res = await fetch(`/api/artworks/${id}`, { method: 'DELETE' });
     const data = await res.json();
     if (res.ok) {
         await Promise.all([loadArtworks(), loadStats(), loadUsers()]);
     } else {
-        alert(data.error || 'Erro ao excluir obra.');
+        await window.NatalartPopup.alert({
+            title: 'Erro ao excluir',
+            message: data.error || 'Erro ao excluir obra.',
+            type: 'error'
+        });
     }
 }
 

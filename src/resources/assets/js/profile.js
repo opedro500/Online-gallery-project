@@ -57,7 +57,17 @@ function formatDate(iso) {
 }
 
 async function changeOrderStatus(orderId, status, confirmMessage) {
-    if (confirmMessage && !confirm(confirmMessage)) return;
+    if (confirmMessage) {
+        const isCancel = status === 'cancelled';
+        const confirmed = await window.NatalartPopup.confirm({
+            title: isCancel ? 'Cancelar Pedido' : 'Confirmar Atualização',
+            message: confirmMessage,
+            confirmText: isCancel ? 'Cancelar pedido' : 'Confirmar',
+            cancelText: 'Voltar',
+            danger: isCancel
+        });
+        if (!confirmed) return;
+    }
 
     const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PATCH',
@@ -73,7 +83,11 @@ async function changeOrderStatus(orderId, status, confirmMessage) {
             await loadSales();
         }
     } else {
-        alert(data.error || 'Não foi possível atualizar o status do pedido.');
+        await window.NatalartPopup.alert({
+            title: 'Aviso',
+            message: data.error || 'Não foi possível atualizar o status do pedido.',
+            type: 'error'
+        });
     }
 }
 

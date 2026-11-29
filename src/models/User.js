@@ -11,7 +11,8 @@ const userSchema = new mongoose.Schema({
     },
     avatarUrl: { type: String, default: '/assets/images/default-avatar.svg' },
     bio: { type: String, default: '', trim: true },
-    district: { type: String, default: '', trim: true }
+    district: { type: String, default: '', trim: true },
+    isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);

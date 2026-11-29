@@ -11,6 +11,7 @@ const {
     getUsers,
     getUserById,
     updateUser,
+    toggleUserActiveStatus,
     deleteUser,
     deleteAllUsers
 } = require('../controllers/userController');
@@ -30,6 +31,7 @@ router.get('/admin/stats', authenticateApi, authorizeApi('admin'), getAdminStats
 router.get('/', authenticateApi, authorizeApi('admin'), getUsers);
 router.get('/:id', authenticateApi, getUserById);
 router.put('/:id', authenticateApi, authorizeApi('admin'), updateUser);
+router.patch('/:id/status', authenticateApi, authorizeApi('admin'), toggleUserActiveStatus);
 router.delete('/', authenticateApi, authorizeApi('admin'), deleteAllUsers);
 router.delete('/:id', authenticateApi, authorizeApi('admin'), deleteUser);
 

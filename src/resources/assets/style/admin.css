@@ -252,6 +252,18 @@ header.admin-topbar nav.admin-nav-tabs {
     font-size: 0.8rem;
 }
 
+.role-badge.status-active {
+    background-color: #2e7d32;
+    color: #fff;
+    border-color: #2e7d32;
+}
+
+.role-badge.status-inactive {
+    background-color: #c62828;
+    color: #fff;
+    border-color: #c62828;
+}
+
 /* Modal */
 .modal-backdrop {
     position: fixed;

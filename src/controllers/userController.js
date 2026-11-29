@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Artwork = require('../models/Artwork');
+const Order = require('../models/Order');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { removeLocalUpload } = require('../config/upload');
@@ -93,6 +94,10 @@ exports.loginUser = async (req, res) => {
         const user = await User.findOne({ email: normalizedEmail });
         if (!user) {
             return res.status(401).json({ error: 'Credenciais inválidas.' });
+        }
+
+        if (user.isActive === false) {
+            return res.status(403).json({ error: 'Esta conta está desativada. Entre em contato com o suporte.' });
         }
 
         const isMatch = await bcrypt.compare(password, user.password);
@@ -403,6 +408,77 @@ exports.updateUser = async (req, res) => {
     }
 };
 
+async function cancelOpenOrdersForUser(userId) {
+    const openOrders = await Order.find({
+        $or: [{ buyer: userId }, { 'items.seller': userId }],
+        status: { $in: ['paid', 'shipped'] }
+    });
+
+    for (const order of openOrders) {
+        for (const item of order.items) {
+            // Devolve estoque para obras de outros artistas que continuam ativos
+            if (String(item.seller) !== String(userId)) {
+                const art = await Artwork.findById(item.artwork);
+                if (art && art.status !== 'inactive') {
+                    art.quantity = (art.quantity || 0) + (item.quantity || 1);
+                    if (art.status === 'sold' && art.quantity > 0) {
+                        art.status = 'available';
+                    }
+                    await art.save();
+                }
+            }
+        }
+        order.status = 'cancelled';
+        await order.save();
+    }
+
+    return openOrders.length;
+}
+
+exports.toggleUserActiveStatus = async (req, res) => {
+    try {
+        if (req.user._id.toString() === req.params.id) {
+            return res.status(400).json({ error: 'Você não pode desativar sua própria conta.' });
+        }
+
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            return res.status(404).json({ error: 'Usuário não encontrado.' });
+        }
+
+        const nextState =
+            typeof req.body.isActive === 'boolean' ? req.body.isActive : user.isActive === false;
+
+        user.isActive = nextState;
+        await user.save();
+
+        let affectedArtworks = 0;
+        let cancelledOrdersCount = 0;
+        if (!nextState) {
+            const result = await Artwork.updateMany(
+                { seller: user._id, status: 'available' },
+                { $set: { status: 'inactive' } }
+            );
+            affectedArtworks = result.modifiedCount;
+            cancelledOrdersCount = await cancelOpenOrdersForUser(user._id);
+        }
+
+        res.json({
+            message: nextState
+                ? 'Usuário reativado com sucesso.'
+                : 'Usuário desativado com sucesso.',
+            isActive: user.isActive,
+            deactivatedArtworksCount: affectedArtworks,
+            cancelledOrdersCount
+        });
+    } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ error: 'ID de usuário inválido.' });
+        }
+        res.status(500).json({ error: error.message });
+    }
+};
+
 exports.deleteUser = async (req, res) => {
     try {
         if (req.user._id.toString() === req.params.id) {
@@ -414,6 +490,8 @@ exports.deleteUser = async (req, res) => {
             return res.status(404).json({ error: 'Usuário não encontrado.' });
         }
 
+        const cancelledOrdersCount = await cancelOpenOrdersForUser(user._id);
+
         const userArtworks = await Artwork.find({ seller: user._id });
         userArtworks.forEach((art) => removeLocalUpload(art.imageUrl));
         const deletedArtworks = await Artwork.deleteMany({ seller: user._id });
@@ -423,7 +501,8 @@ exports.deleteUser = async (req, res) => {
 
         res.json({
             message: 'Usuário deletado com sucesso.',
-            deletedArtworksCount: deletedArtworks.deletedCount
+            deletedArtworksCount: deletedArtworks.deletedCount,
+            cancelledOrdersCount
         });
     } catch (error) {
         if (error.name === 'CastError') {

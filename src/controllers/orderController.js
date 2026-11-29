@@ -274,3 +274,30 @@ exports.getAllOrders = async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 };
+
+exports.deleteOrder = async (req, res) => {
+    try {
+        const deleted = await Order.findByIdAndDelete(req.params.id);
+        if (!deleted) {
+            return res.status(404).json({ error: 'Pedido não encontrado.' });
+        }
+        res.json({ message: 'Pedido excluído permanentemente com sucesso.' });
+    } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ error: 'ID de pedido inválido.' });
+        }
+        res.status(500).json({ error: error.message });
+    }
+};
+
+exports.deleteAllOrders = async (req, res) => {
+    try {
+        const result = await Order.deleteMany({});
+        res.json({
+            message: 'Todos os pedidos foram excluídos permanentemente.',
+            deletedCount: result.deletedCount
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};

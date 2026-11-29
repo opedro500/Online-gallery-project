@@ -120,7 +120,7 @@ async function loadUsers() {
     tbody.innerHTML = '';
 
     if (!cachedUsers.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Nenhum usuário encontrado.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhum usuário encontrado.</td></tr>';
         return;
     }
 
@@ -131,6 +131,7 @@ async function loadUsers() {
             .map((r) => `<span class="role-badge ${r}">${ROLE_LABELS[r] || r}</span>`)
             .join(' ');
         const isSelf = currentAdmin && String(currentAdmin.id) === String(user._id);
+        const isActive = user.isActive !== false;
 
         tr.innerHTML = `
             <td>
@@ -142,21 +143,26 @@ async function loadUsers() {
             <td>${user.email}</td>
             <td>${user.district || '—'}</td>
             <td><div class="role-badges">${badgesHtml}</div></td>
+            <td><span class="role-badge ${isActive ? 'status-active' : 'status-inactive'}">${isActive ? 'Ativo' : 'Desativado'}</span></td>
             <td>${user.artworksCount || 0}</td>
             <td>
                 <div class="table-actions">
                     <button type="button" class="btn-secondary btn-sm view-artworks-btn">Ver Obras</button>
                     <button type="button" class="btn-secondary btn-sm edit-user-btn">Editar</button>
-                    ${isSelf ? '' : '<button type="button" class="btn-danger btn-sm delete-user-btn">Excluir</button>'}
+                    ${
+                        isSelf
+                            ? ''
+                            : `<button type="button" class="${isActive ? 'btn-danger' : 'btn-primary'} btn-sm toggle-user-btn">${isActive ? 'Desativar' : 'Reativar'}</button>`
+                    }
                 </div>
             </td>
         `;
 
         tr.querySelector('.view-artworks-btn').addEventListener('click', () => openUserArtworksModal(user._id));
         tr.querySelector('.edit-user-btn').addEventListener('click', () => openEditUserModal(user));
-        const delBtn = tr.querySelector('.delete-user-btn');
-        if (delBtn) {
-            delBtn.addEventListener('click', () => deleteUserById(user));
+        const toggleBtn = tr.querySelector('.toggle-user-btn');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => toggleUserActiveById(user));
         }
         tbody.appendChild(tr);
     });
@@ -185,6 +191,7 @@ async function openUserArtworksModal(userId) {
         artworks.forEach((art) => {
             const card = document.createElement('div');
             card.className = 'artwork-card';
+            const isInactive = art.status === 'inactive';
             card.innerHTML = `
                 <img src="${art.imageUrl}" alt="${art.title}">
                 <div class="artwork-card-body">
@@ -199,7 +206,7 @@ async function openUserArtworksModal(userId) {
                     </div>
                     <div class="artwork-actions">
                         <button type="button" class="btn-secondary edit-art-btn">Editar</button>
-                        <button type="button" class="btn-danger delete-art-btn">Excluir</button>
+                        <button type="button" class="${isInactive ? 'btn-primary' : 'btn-danger'} toggle-art-btn">${isInactive ? 'Reativar' : 'Desativar'}</button>
                     </div>
                 </div>
             `;
@@ -207,8 +214,8 @@ async function openUserArtworksModal(userId) {
                 closeModal('userArtworksModal');
                 openArtworkModal({ ...art, seller: { _id: data._id, name: data.name } });
             });
-            card.querySelector('.delete-art-btn').addEventListener('click', async () => {
-                await deleteArtworkById(art._id);
+            card.querySelector('.toggle-art-btn').addEventListener('click', async () => {
+                await toggleArtworkActive(art);
                 openUserArtworksModal(userId);
             });
             grid.appendChild(card);
@@ -271,27 +278,38 @@ document.getElementById('editUserForm').addEventListener('submit', async (e) => 
     }
 });
 
-async function deleteUserById(user) {
-    const extra = user.artworksCount
-        ? `\n\nAtenção: as ${user.artworksCount} obra(s) vinculadas a este usuário também serão excluídas.`
+async function toggleUserActiveById(user) {
+    const isCurrentlyActive = user.isActive !== false;
+    const nextState = !isCurrentlyActive;
+    const extra = isCurrentlyActive
+        ? `\n\nPedidos em andamento vinculados a este usuário serão cancelados${
+              user.artworksCount ? ' e suas obras disponíveis ficarão inativas' : ''
+          }.`
         : '';
+
     const confirmed = await window.NatalartPopup.confirm({
-        title: 'Excluir Usuário',
-        message: `Deseja realmente excluir o usuário "${user.name}"?${extra}`,
-        confirmText: 'Excluir',
+        title: isCurrentlyActive ? 'Desativar Usuário' : 'Reativar Usuário',
+        message: isCurrentlyActive
+            ? `Deseja desativar a conta de "${user.name}"? Ele não poderá mais fazer login.${extra}`
+            : `Deseja reativar a conta de "${user.name}"?`,
+        confirmText: isCurrentlyActive ? 'Desativar' : 'Reativar',
         cancelText: 'Cancelar',
-        danger: true
+        danger: isCurrentlyActive
     });
     if (!confirmed) return;
 
-    const res = await fetch(`/api/users/${user._id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/users/${user._id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: nextState })
+    });
     const data = await res.json();
     if (res.ok) {
         await Promise.all([loadUsers(), loadStats(), loadArtworks()]);
     } else {
         await window.NatalartPopup.alert({
-            title: 'Erro ao excluir',
-            message: data.error || 'Erro ao excluir usuário.',
+            title: 'Erro ao atualizar status',
+            message: data.error || 'Não foi possível alterar o status do usuário.',
             type: 'error'
         });
     }
@@ -341,6 +359,7 @@ async function loadArtworks() {
         const tr = document.createElement('tr');
         const sellerName = art.seller?.name || 'Desconhecido';
         const qty = art.quantity ?? 1;
+        const isInactive = art.status === 'inactive';
         tr.innerHTML = `
             <td><img class="table-thumb" src="${art.imageUrl}" alt="${art.title}"></td>
             <td>${art.title}</td>
@@ -348,16 +367,16 @@ async function loadArtworks() {
             <td>${CATEGORY_LABELS[art.category] || art.category}</td>
             <td>${formatCurrency(art.price)}</td>
             <td><strong>${qty}</strong></td>
-            <td><span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span></td>
+            <td><span class="role-badge ${isInactive ? 'status-inactive' : ''}">${STATUS_LABELS[art.status] || art.status}</span></td>
             <td>
                 <div class="table-actions">
                     <button type="button" class="btn-secondary btn-sm edit-artwork-btn">Editar</button>
-                    <button type="button" class="btn-danger btn-sm delete-artwork-btn">Excluir</button>
+                    <button type="button" class="${isInactive ? 'btn-primary' : 'btn-danger'} btn-sm toggle-artwork-btn">${isInactive ? 'Reativar' : 'Desativar'}</button>
                 </div>
             </td>
         `;
         tr.querySelector('.edit-artwork-btn').addEventListener('click', () => openArtworkModal(art));
-        tr.querySelector('.delete-artwork-btn').addEventListener('click', () => deleteArtworkById(art._id));
+        tr.querySelector('.toggle-artwork-btn').addEventListener('click', () => toggleArtworkActive(art));
         tbody.appendChild(tr);
     });
 }
@@ -450,24 +469,33 @@ document.getElementById('adminArtworkForm').addEventListener('submit', async (e)
     }
 });
 
-async function deleteArtworkById(id) {
+async function toggleArtworkActive(art) {
+    const isInactive = art.status === 'inactive';
+    const nextStatus = isInactive ? 'available' : 'inactive';
+
     const confirmed = await window.NatalartPopup.confirm({
-        title: 'Excluir Obra',
-        message: 'Tem certeza que deseja excluir esta obra? Esta ação não pode ser desfeita.',
-        confirmText: 'Excluir',
+        title: isInactive ? 'Reativar Obra' : 'Desativar Obra',
+        message: isInactive
+            ? `Deseja reativar a obra "${art.title}" na galeria?`
+            : `Deseja desativar a obra "${art.title}"? Ela sairá da vitrine, mas o histórico de pedidos será mantido.`,
+        confirmText: isInactive ? 'Reativar' : 'Desativar',
         cancelText: 'Cancelar',
-        danger: true
+        danger: !isInactive
     });
     if (!confirmed) return;
 
-    const res = await fetch(`/api/artworks/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/artworks/${art._id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+    });
     const data = await res.json();
     if (res.ok) {
         await Promise.all([loadArtworks(), loadStats(), loadUsers()]);
     } else {
         await window.NatalartPopup.alert({
-            title: 'Erro ao excluir',
-            message: data.error || 'Erro ao excluir obra.',
+            title: 'Erro ao atualizar obra',
+            message: data.error || 'Não foi possível alterar o status da obra.',
             type: 'error'
         });
     }

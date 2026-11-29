@@ -95,6 +95,10 @@ exports.loginUser = async (req, res) => {
             return res.status(401).json({ error: 'Credenciais inválidas.' });
         }
 
+        if (user.isActive === false) {
+            return res.status(403).json({ error: 'Esta conta está desativada. Entre em contato com o suporte.' });
+        }
+
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ error: 'Credenciais inválidas.' });
@@ -394,6 +398,47 @@ exports.updateUser = async (req, res) => {
         res.json({
             message: 'Usuário atualizado com sucesso.',
             user: sanitized
+        });
+    } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ error: 'ID de usuário inválido.' });
+        }
+        res.status(500).json({ error: error.message });
+    }
+};
+
+exports.toggleUserActiveStatus = async (req, res) => {
+    try {
+        if (req.user._id.toString() === req.params.id) {
+            return res.status(400).json({ error: 'Você não pode desativar sua própria conta.' });
+        }
+
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            return res.status(404).json({ error: 'Usuário não encontrado.' });
+        }
+
+        const nextState =
+            typeof req.body.isActive === 'boolean' ? req.body.isActive : user.isActive === false;
+
+        user.isActive = nextState;
+        await user.save();
+
+        let affectedArtworks = 0;
+        if (!nextState) {
+            const result = await Artwork.updateMany(
+                { seller: user._id, status: 'available' },
+                { $set: { status: 'inactive' } }
+            );
+            affectedArtworks = result.modifiedCount;
+        }
+
+        res.json({
+            message: nextState
+                ? 'Usuário reativado com sucesso.'
+                : 'Usuário desativado com sucesso.',
+            isActive: user.isActive,
+            deactivatedArtworksCount: affectedArtworks
         });
     } catch (error) {
         if (error.name === 'CastError') {

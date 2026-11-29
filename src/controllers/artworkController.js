@@ -202,6 +202,43 @@ exports.updateArtwork = async (req, res) => {
     }
 };
 
+exports.updateArtworkStatus = async (req, res) => {
+    try {
+        const artwork = await Artwork.findById(req.params.id);
+        if (!artwork) {
+            return res.status(404).json({ error: 'Obra não encontrada.' });
+        }
+
+        const isAdmin = req.user.roles.includes('admin');
+        const isOwner = artwork.seller.equals(req.user._id);
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({ error: 'Permissão insuficiente para alterar o status desta obra.' });
+        }
+
+        const requested = req.body.status;
+        if (!['available', 'inactive', 'sold'].includes(requested)) {
+            return res.status(400).json({ error: 'Status inválido. Use available, inactive ou sold.' });
+        }
+
+        if (requested === 'available' && (artwork.quantity ?? 1) <= 0) {
+            artwork.status = 'sold';
+        } else {
+            artwork.status = requested;
+        }
+
+        await artwork.save();
+        res.json({
+            message: artwork.status === 'inactive' ? 'Obra desativada com sucesso.' : 'Status da obra atualizado.',
+            artwork
+        });
+    } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ error: 'ID da obra inválido.' });
+        }
+        res.status(500).json({ error: error.message });
+    }
+};
+
 exports.deleteArtwork = async (req, res) => {
     try {
         const artwork = await Artwork.findById(req.params.id);

@@ -1,3 +1,12 @@
+const CATEGORY_LABELS = {
+    Paintings: 'Pinturas',
+    Photography: 'Fotografia',
+    Illustrations: 'Ilustrações',
+    Architecture: 'Arquitetura',
+    Sculptures: 'Esculturas',
+    Drawings: 'Desenhos'
+};
+
 const STATUS_LABELS = {
     available: 'Disponível',
     sold: 'Vendida',
@@ -96,7 +105,7 @@ function renderArtworks(artworks) {
             <div class="artwork-card-body">
                 <h3>${art.title}</h3>
                 <div class="artwork-meta">
-                    <span>${art.category}</span>
+                    <span>${CATEGORY_LABELS[art.category] || art.category}</span>
                     <span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span>
                 </div>
                 <p class="artwork-price">${formattedPrice}</p>

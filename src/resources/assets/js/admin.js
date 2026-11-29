@@ -4,6 +4,15 @@ const ROLE_LABELS = {
     admin: 'Admin'
 };
 
+const CATEGORY_LABELS = {
+    Paintings: 'Pinturas',
+    Photography: 'Fotografia',
+    Illustrations: 'Ilustrações',
+    Architecture: 'Arquitetura',
+    Sculptures: 'Esculturas',
+    Drawings: 'Desenhos'
+};
+
 const STATUS_LABELS = {
     available: 'Disponível',
     sold: 'Vendida',
@@ -181,7 +190,7 @@ async function openUserArtworksModal(userId) {
                 <div class="artwork-card-body">
                     <h3>${art.title}</h3>
                     <div class="artwork-meta">
-                        <span>${art.category}</span>
+                        <span>${CATEGORY_LABELS[art.category] || art.category}</span>
                         <span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span>
                     </div>
                     <p class="artwork-price">${formatCurrency(art.price)}</p>
@@ -321,7 +330,7 @@ async function loadArtworks() {
             <td><img class="table-thumb" src="${art.imageUrl}" alt="${art.title}"></td>
             <td>${art.title}</td>
             <td>${sellerName}</td>
-            <td>${art.category}</td>
+            <td>${CATEGORY_LABELS[art.category] || art.category}</td>
             <td>${formatCurrency(art.price)}</td>
             <td><span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span></td>
             <td>

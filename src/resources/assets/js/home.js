@@ -1,3 +1,12 @@
+const CATEGORY_LABELS = {
+    Paintings: 'Pinturas',
+    Photography: 'Fotografia',
+    Illustrations: 'Ilustrações',
+    Architecture: 'Arquitetura',
+    Sculptures: 'Esculturas',
+    Drawings: 'Desenhos'
+};
+
 const galleryBox = document.getElementById('gallery-section-arts-box');
 const showMoreContainer = document.getElementById('show-more');
 const showMoreBtn = document.getElementById('showMoreBtn');
@@ -42,7 +51,7 @@ function createArtworkCard(art) {
                 <div class="artist-infos-box">
                     <div class="artist-name">${sellerName}</div>
                     <div class="artist-district">${sellerDistrict}</div>
-                    <div class="artist-avaliation" style="font-size: 0.85rem;">${art.category}</div>
+                    <div class="artist-avaliation" style="font-size: 0.85rem;">${CATEGORY_LABELS[art.category] || art.category}</div>
                 </div>
             </div>
         </a>

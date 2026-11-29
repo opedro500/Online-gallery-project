@@ -1,3 +1,12 @@
+const CATEGORY_LABELS = {
+    Paintings: 'Pinturas',
+    Photography: 'Fotografia',
+    Illustrations: 'Ilustrações',
+    Architecture: 'Arquitetura',
+    Sculptures: 'Esculturas',
+    Drawings: 'Desenhos'
+};
+
 const STATUS_LABELS = {
     available: 'Disponível',
     sold: 'Vendida',
@@ -60,7 +69,7 @@ async function loadArtworkDetails() {
 
         <div class="artwork-detail-info">
             <div class="artwork-specs">
-                <span class="role-badge">${art.category}</span>
+                <span class="role-badge">${CATEGORY_LABELS[art.category] || art.category}</span>
                 <span class="role-badge ${art.status === 'available' ? 'seller' : ''}">${STATUS_LABELS[art.status] || art.status}</span>
                 ${art.dimensions ? `<span class="role-badge">${art.dimensions}</span>` : ''}
                 ${art.year ? `<span class="role-badge">${art.year}</span>` : ''}

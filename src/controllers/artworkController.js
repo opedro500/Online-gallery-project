@@ -85,7 +85,12 @@ exports.createArtwork = async (req, res) => {
         }
 
         const isAdmin = req.user.roles.includes('admin');
-        const sellerId = isAdmin && req.body.seller ? req.body.seller : req.user._id;
+        if (isAdmin && !req.body.seller) {
+            if (req.file) removeLocalUpload(imageUrl);
+            return res.status(400).json({ error: 'Selecione o artista responsável pela obra.' });
+        }
+
+        const sellerId = isAdmin ? req.body.seller : req.user._id;
 
         const newArtwork = new Artwork({
             title,

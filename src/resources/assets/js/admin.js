@@ -1,0 +1,455 @@
+const ROLE_LABELS = {
+    buyer: 'Cliente',
+    seller: 'Artista',
+    admin: 'Admin'
+};
+
+const STATUS_LABELS = {
+    available: 'Disponível',
+    sold: 'Vendida',
+    inactive: 'Inativa'
+};
+
+let currentAdmin = null;
+let cachedUsers = [];
+let cachedArtworks = [];
+
+function formatCurrency(value) {
+    return Number(value || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+}
+
+function openModal(id) {
+    document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+}
+
+document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+});
+
+document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+    backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+    });
+});
+
+// Navegação entre abas
+document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.admin-tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.admin-section').forEach((s) => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+
+        if (btn.dataset.tab === 'dashboard') loadStats();
+        if (btn.dataset.tab === 'users') loadUsers();
+        if (btn.dataset.tab === 'artworks') loadArtworks();
+    });
+});
+
+// Logout
+document.getElementById('adminLogoutBtn').addEventListener('click', async () => {
+    try {
+        await fetch('/api/users/logout', { method: 'POST' });
+    } finally {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
+    }
+});
+
+// Dashboard Stats
+async function loadStats() {
+    const res = await fetch('/api/users/admin/stats');
+    if (!res.ok) return;
+    const stats = await res.json();
+
+    const cards = [
+        { label: 'Total de Usuários', value: stats.totalUsers },
+        { label: 'Clientes', value: stats.totalBuyers },
+        { label: 'Artistas', value: stats.totalSellers },
+        { label: 'Administradores', value: stats.totalAdmins },
+        { label: 'Total de Obras', value: stats.totalArtworks },
+        { label: 'Obras Disponíveis', value: stats.availableArtworks },
+        { label: 'Obras Vendidas', value: stats.soldArtworks }
+    ];
+
+    const grid = document.getElementById('statsGrid');
+    grid.innerHTML = cards
+        .map(
+            (c) => `
+            <div class="stat-card">
+                <span class="stat-label">${c.label}</span>
+                <span class="stat-value">${c.value}</span>
+            </div>
+        `
+        )
+        .join('');
+}
+
+document.getElementById('refreshDashboardBtn').addEventListener('click', loadStats);
+
+// Usuários
+async function loadUsers() {
+    const q = document.getElementById('userSearchInput').value.trim();
+    const role = document.getElementById('userRoleFilter').value;
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (role) params.set('role', role);
+
+    const res = await fetch(`/api/users?${params.toString()}`);
+    if (!res.ok) return;
+    cachedUsers = await res.json();
+
+    const tbody = document.getElementById('usersTableBody');
+    tbody.innerHTML = '';
+
+    if (!cachedUsers.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Nenhum usuário encontrado.</td></tr>';
+        return;
+    }
+
+    cachedUsers.forEach((user) => {
+        const tr = document.createElement('tr');
+        const avatar = user.avatarUrl || '/assets/images/default-avatar.svg';
+        const badgesHtml = (user.roles || [])
+            .map((r) => `<span class="role-badge ${r}">${ROLE_LABELS[r] || r}</span>`)
+            .join(' ');
+        const isSelf = currentAdmin && String(currentAdmin.id) === String(user._id);
+
+        tr.innerHTML = `
+            <td>
+                <div class="user-cell">
+                    <img class="table-avatar" src="${avatar}" alt="${user.name}">
+                    <span>${user.name}${isSelf ? ' (você)' : ''}</span>
+                </div>
+            </td>
+            <td>${user.email}</td>
+            <td>${user.district || '—'}</td>
+            <td><div class="role-badges">${badgesHtml}</div></td>
+            <td>${user.artworksCount || 0}</td>
+            <td>
+                <div class="table-actions">
+                    <button type="button" class="btn-secondary btn-sm view-artworks-btn">Ver Obras</button>
+                    <button type="button" class="btn-secondary btn-sm edit-user-btn">Editar</button>
+                    ${isSelf ? '' : '<button type="button" class="btn-danger btn-sm delete-user-btn">Excluir</button>'}
+                </div>
+            </td>
+        `;
+
+        tr.querySelector('.view-artworks-btn').addEventListener('click', () => openUserArtworksModal(user._id));
+        tr.querySelector('.edit-user-btn').addEventListener('click', () => openEditUserModal(user));
+        const delBtn = tr.querySelector('.delete-user-btn');
+        if (delBtn) {
+            delBtn.addEventListener('click', () => deleteUserById(user));
+        }
+        tbody.appendChild(tr);
+    });
+}
+
+document.getElementById('filterUsersBtn').addEventListener('click', loadUsers);
+
+async function openUserArtworksModal(userId) {
+    const res = await fetch(`/api/users/${userId}`);
+    if (!res.ok) return;
+    const data = await res.json();
+
+    document.getElementById('userArtworksModalTitle').textContent = `Obras de ${data.name}`;
+    document.getElementById('userArtworksModalInfo').innerHTML = `
+        <p><strong>E-mail:</strong> ${data.email} &nbsp;|&nbsp; <strong>Bairro:</strong> ${data.district || 'Não informado'}</p>
+        ${data.bio ? `<p style="margin-top:6px;"><strong>Bio:</strong> ${data.bio}</p>` : ''}
+    `;
+
+    const grid = document.getElementById('userArtworksModalGrid');
+    grid.innerHTML = '';
+
+    const artworks = data.artworks || [];
+    if (!artworks.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Este usuário ainda não é responsável por nenhuma obra.</div>';
+    } else {
+        artworks.forEach((art) => {
+            const card = document.createElement('div');
+            card.className = 'artwork-card';
+            card.innerHTML = `
+                <img src="${art.imageUrl}" alt="${art.title}">
+                <div class="artwork-card-body">
+                    <h3>${art.title}</h3>
+                    <div class="artwork-meta">
+                        <span>${art.category}</span>
+                        <span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span>
+                    </div>
+                    <p class="artwork-price">${formatCurrency(art.price)}</p>
+                    <div class="artwork-actions">
+                        <button type="button" class="btn-secondary edit-art-btn">Editar</button>
+                        <button type="button" class="btn-danger delete-art-btn">Excluir</button>
+                    </div>
+                </div>
+            `;
+            card.querySelector('.edit-art-btn').addEventListener('click', () => {
+                closeModal('userArtworksModal');
+                openArtworkModal({ ...art, seller: { _id: data._id, name: data.name } });
+            });
+            card.querySelector('.delete-art-btn').addEventListener('click', async () => {
+                await deleteArtworkById(art._id);
+                openUserArtworksModal(userId);
+            });
+            grid.appendChild(card);
+        });
+    }
+
+    openModal('userArtworksModal');
+}
+
+function openEditUserModal(user) {
+    document.getElementById('editUserId').value = user._id;
+    document.getElementById('editUserName').value = user.name || '';
+    document.getElementById('editUserEmail').value = user.email || '';
+    document.getElementById('editUserDistrict').value = user.district || '';
+    document.getElementById('editUserBio').value = user.bio || '';
+
+    const roleSelect = document.getElementById('editUserRoleMode');
+    if (user.roles.includes('admin')) {
+        roleSelect.value = 'admin';
+    } else if (user.roles.includes('seller')) {
+        roleSelect.value = 'seller';
+    } else {
+        roleSelect.value = 'buyer';
+    }
+
+    document.getElementById('editUserMsg').textContent = '';
+    openModal('editUserModal');
+}
+
+document.getElementById('editUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('editUserId').value;
+    const roleMode = document.getElementById('editUserRoleMode').value;
+    const roles =
+        roleMode === 'admin' ? ['admin'] : roleMode === 'seller' ? ['buyer', 'seller'] : ['buyer'];
+
+    const msg = document.getElementById('editUserMsg');
+    msg.className = 'feedback-msg';
+    msg.textContent = '';
+
+    const res = await fetch(`/api/users/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name: document.getElementById('editUserName').value.trim(),
+            email: document.getElementById('editUserEmail').value.trim(),
+            district: document.getElementById('editUserDistrict').value.trim(),
+            bio: document.getElementById('editUserBio').value.trim(),
+            roles
+        })
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+        closeModal('editUserModal');
+        await Promise.all([loadUsers(), loadStats()]);
+    } else {
+        msg.className = 'feedback-msg error';
+        msg.textContent = data.error || 'Erro ao atualizar usuário.';
+    }
+});
+
+async function deleteUserById(user) {
+    const extra = user.artworksCount
+        ? `\n\nAtenção: as ${user.artworksCount} obra(s) vinculadas a este usuário também serão excluídas.`
+        : '';
+    if (!confirm(`Deseja realmente excluir o usuário "${user.name}"?${extra}`)) return;
+
+    const res = await fetch(`/api/users/${user._id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (res.ok) {
+        await Promise.all([loadUsers(), loadStats(), loadArtworks()]);
+    } else {
+        alert(data.error || 'Erro ao excluir usuário.');
+    }
+}
+
+// Obras (Artworks)
+async function populateSellerOptions(selectedSellerId = '') {
+    const res = await fetch('/api/users?role=seller');
+    if (!res.ok) return;
+    const sellers = await res.json();
+
+    const select = document.getElementById('adminArtworkSeller');
+    select.innerHTML = '<option value="">Selecione um artista...</option>';
+    sellers.forEach((s) => {
+        const option = document.createElement('option');
+        option.value = s._id;
+        option.textContent = `${s.name} (${s.email})`;
+        if (String(s._id) === String(selectedSellerId)) option.selected = true;
+        select.appendChild(option);
+    });
+}
+
+async function loadArtworks() {
+    const q = document.getElementById('artworkSearchInput').value.trim();
+    const category = document.getElementById('artworkCategoryFilter').value;
+    const status = document.getElementById('artworkStatusFilter').value;
+
+    const params = new URLSearchParams({ limit: '100' });
+    if (q) params.set('q', q);
+    if (category) params.set('category', category);
+    if (status) params.set('status', status);
+
+    const res = await fetch(`/api/artworks?${params.toString()}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    cachedArtworks = data.artworks || [];
+
+    const tbody = document.getElementById('artworksTableBody');
+    tbody.innerHTML = '';
+
+    if (!cachedArtworks.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhuma obra encontrada.</td></tr>';
+        return;
+    }
+
+    cachedArtworks.forEach((art) => {
+        const tr = document.createElement('tr');
+        const sellerName = art.seller?.name || 'Desconhecido';
+        tr.innerHTML = `
+            <td><img class="table-thumb" src="${art.imageUrl}" alt="${art.title}"></td>
+            <td>${art.title}</td>
+            <td>${sellerName}</td>
+            <td>${art.category}</td>
+            <td>${formatCurrency(art.price)}</td>
+            <td><span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span></td>
+            <td>
+                <div class="table-actions">
+                    <button type="button" class="btn-secondary btn-sm edit-artwork-btn">Editar</button>
+                    <button type="button" class="btn-danger btn-sm delete-artwork-btn">Excluir</button>
+                </div>
+            </td>
+        `;
+        tr.querySelector('.edit-artwork-btn').addEventListener('click', () => openArtworkModal(art));
+        tr.querySelector('.delete-artwork-btn').addEventListener('click', () => deleteArtworkById(art._id));
+        tbody.appendChild(tr);
+    });
+}
+
+document.getElementById('filterArtworksBtn').addEventListener('click', loadArtworks);
+document.getElementById('openNewArtworkBtn').addEventListener('click', () => openArtworkModal(null));
+
+const adminArtworkImage = document.getElementById('adminArtworkImage');
+const adminArtworkPreview = document.getElementById('adminArtworkPreview');
+
+adminArtworkImage.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+        adminArtworkPreview.src = URL.createObjectURL(file);
+        adminArtworkPreview.style.display = 'block';
+    }
+});
+
+async function openArtworkModal(artwork) {
+    document.getElementById('adminArtworkForm').reset();
+    document.getElementById('adminArtworkMsg').textContent = '';
+
+    const sellerId = artwork?.seller?._id || artwork?.seller || '';
+    await populateSellerOptions(sellerId);
+
+    if (artwork) {
+        document.getElementById('artworkModalTitle').textContent = 'Editar Obra';
+        document.getElementById('adminArtworkId').value = artwork._id;
+        document.getElementById('adminArtworkTitle').value = artwork.title || '';
+        document.getElementById('adminArtworkCategory').value = artwork.category || '';
+        document.getElementById('adminArtworkPrice').value = artwork.price ?? '';
+        document.getElementById('adminArtworkStatus').value = artwork.status || 'available';
+        document.getElementById('adminArtworkDimensions').value = artwork.dimensions || '';
+        document.getElementById('adminArtworkYear').value = artwork.year || '';
+        document.getElementById('adminArtworkDescription').value = artwork.description || '';
+        if (artwork.imageUrl) {
+            adminArtworkPreview.src = artwork.imageUrl;
+            adminArtworkPreview.style.display = 'block';
+        }
+    } else {
+        document.getElementById('artworkModalTitle').textContent = 'Nova Obra';
+        document.getElementById('adminArtworkId').value = '';
+        adminArtworkPreview.src = '';
+        adminArtworkPreview.style.display = 'none';
+    }
+
+    openModal('artworkModal');
+}
+
+document.getElementById('adminArtworkForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editingId = document.getElementById('adminArtworkId').value;
+    const file = adminArtworkImage.files[0];
+    const msg = document.getElementById('adminArtworkMsg');
+    msg.className = 'feedback-msg';
+    msg.textContent = '';
+
+    if (!editingId && !file) {
+        msg.className = 'feedback-msg error';
+        msg.textContent = 'Selecione uma imagem para criar a obra.';
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('seller', document.getElementById('adminArtworkSeller').value);
+    formData.append('title', document.getElementById('adminArtworkTitle').value.trim());
+    formData.append('category', document.getElementById('adminArtworkCategory').value);
+    formData.append('price', document.getElementById('adminArtworkPrice').value);
+    formData.append('status', document.getElementById('adminArtworkStatus').value);
+    formData.append('dimensions', document.getElementById('adminArtworkDimensions').value.trim());
+    const yearVal = document.getElementById('adminArtworkYear').value;
+    if (yearVal) formData.append('year', yearVal);
+    formData.append('description', document.getElementById('adminArtworkDescription').value.trim());
+    if (file) formData.append('image', file);
+
+    const url = editingId ? `/api/artworks/${editingId}` : '/api/artworks';
+    const method = editingId ? 'PUT' : 'POST';
+
+    const res = await fetch(url, { method, body: formData });
+    const data = await res.json();
+
+    if (res.ok) {
+        closeModal('artworkModal');
+        await Promise.all([loadArtworks(), loadStats(), loadUsers()]);
+    } else {
+        msg.className = 'feedback-msg error';
+        msg.textContent = data.error || 'Erro ao salvar obra.';
+    }
+});
+
+async function deleteArtworkById(id) {
+    if (!confirm('Tem certeza que deseja excluir esta obra?')) return;
+
+    const res = await fetch(`/api/artworks/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (res.ok) {
+        await Promise.all([loadArtworks(), loadStats(), loadUsers()]);
+    } else {
+        alert(data.error || 'Erro ao excluir obra.');
+    }
+}
+
+// Inicialização
+async function initAdmin() {
+    const res = await fetch('/api/users/me');
+    if (!res.ok) {
+        window.location.href = '/login';
+        return;
+    }
+    const { user } = await res.json();
+    if (!Array.isArray(user.roles) || !user.roles.includes('admin')) {
+        window.location.href = '/home';
+        return;
+    }
+    currentAdmin = user;
+    document.getElementById('adminName').textContent = user.name;
+    await loadStats();
+}
+
+document.addEventListener('DOMContentLoaded', initAdmin);

@@ -7,8 +7,10 @@ const {
     getMe,
     updateMe,
     becomeArtist,
+    getAdminStats,
     getUsers,
     getUserById,
+    updateUser,
     deleteUser,
     deleteAllUsers
 } = require('../controllers/userController');
@@ -23,8 +25,11 @@ router.get('/me', authenticateApi, getMe);
 router.patch('/me', authenticateApi, uploadAvatarImage.single('avatar'), updateMe);
 router.patch('/me/become-artist', authenticateApi, becomeArtist);
 
+router.get('/admin/stats', authenticateApi, authorizeApi('admin'), getAdminStats);
+
 router.get('/', authenticateApi, authorizeApi('admin'), getUsers);
 router.get('/:id', authenticateApi, getUserById);
+router.put('/:id', authenticateApi, authorizeApi('admin'), updateUser);
 router.delete('/', authenticateApi, authorizeApi('admin'), deleteAllUsers);
 router.delete('/:id', authenticateApi, authorizeApi('admin'), deleteUser);
 

@@ -21,7 +21,8 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
         
         if (response.ok) {
             localStorage.setItem('user', JSON.stringify(data.user));
-            window.location.href = '/home';
+            const isAdmin = Array.isArray(data.user?.roles) && data.user.roles.includes('admin');
+            window.location.href = isAdmin ? '/admin' : '/home';
         } else {
             errorMsg.innerText = data.error || 'Credenciais inválidas.';
         }

@@ -12,7 +12,7 @@ const { authenticateApi, authorizeApi } = require('../middlewares/authMiddleware
 const { uploadArtworkImage } = require('../config/upload');
 
 router.get('/', getArtworks);
-router.get('/mine', authenticateApi, authorizeApi('seller', 'admin'), getMyArtworks);
+router.get('/mine', authenticateApi, authorizeApi('seller'), getMyArtworks);
 router.get('/:id', getArtworkById);
 router.post('/', authenticateApi, authorizeApi('seller', 'admin'), uploadArtworkImage.single('image'), createArtwork);
 router.put('/:id', authenticateApi, authorizeApi('seller', 'admin'), uploadArtworkImage.single('image'), updateArtwork);

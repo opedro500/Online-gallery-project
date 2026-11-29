@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const Artwork = require('../models/Artwork');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { removeLocalUpload } = require('../config/upload');
@@ -9,6 +10,27 @@ const COOKIE_OPTIONS = {
     secure: process.env.NODE_ENV === 'production',
     maxAge: 24 * 60 * 60 * 1000
 };
+
+function normalizeRoles(inputRoles) {
+    if (!Array.isArray(inputRoles) || inputRoles.length === 0) {
+        return null;
+    }
+
+    const validRoles = ['buyer', 'seller', 'admin'];
+    const filtered = [...new Set(inputRoles.filter((r) => validRoles.includes(r)))];
+    if (filtered.length === 0) return null;
+
+    // Admin é uma role exclusiva (não acumula buyer/seller)
+    if (filtered.includes('admin')) {
+        return ['admin'];
+    }
+
+    // Usuários comuns sempre possuem 'buyer' (e opcionalmente 'seller')
+    if (!filtered.includes('buyer')) {
+        filtered.unshift('buyer');
+    }
+    return filtered;
+}
 
 exports.registerUser = async (req, res) => {
     try {
@@ -126,6 +148,11 @@ exports.getMe = (req, res) => {
 
 exports.updateMe = async (req, res) => {
     try {
+        if (req.user.roles.includes('admin')) {
+            if (req.file) removeLocalUpload(`/uploads/avatars/${req.file.filename}`);
+            return res.status(403).json({ error: 'Contas admin devem ser gerenciadas pelo painel administrativo.' });
+        }
+
         const user = await User.findById(req.user._id);
         if (!user) {
             return res.status(404).json({ error: 'Usuário não encontrado.' });
@@ -174,6 +201,10 @@ exports.updateMe = async (req, res) => {
 
 exports.becomeArtist = async (req, res) => {
     try {
+        if (req.user.roles.includes('admin')) {
+            return res.status(403).json({ error: 'Contas admin não podem se tornar artistas.' });
+        }
+
         const user = await User.findById(req.user._id);
         if (!user) {
             return res.status(404).json({ error: 'Usuário não encontrado.' });
@@ -221,10 +252,64 @@ exports.becomeArtist = async (req, res) => {
     }
 };
 
+exports.getAdminStats = async (req, res) => {
+    try {
+        const [
+            totalUsers,
+            totalBuyers,
+            totalSellers,
+            totalAdmins,
+            totalArtworks,
+            availableArtworks,
+            soldArtworks
+        ] = await Promise.all([
+            User.countDocuments(),
+            User.countDocuments({ roles: 'buyer' }),
+            User.countDocuments({ roles: 'seller' }),
+            User.countDocuments({ roles: 'admin' }),
+            Artwork.countDocuments(),
+            Artwork.countDocuments({ status: 'available' }),
+            Artwork.countDocuments({ status: 'sold' })
+        ]);
+
+        res.json({
+            totalUsers,
+            totalBuyers,
+            totalSellers,
+            totalAdmins,
+            totalArtworks,
+            availableArtworks,
+            soldArtworks
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
 exports.getUsers = async (req, res) => {
     try {
-        const users = await User.find().select('-password');
-        res.json(users);
+        const { role, q } = req.query;
+        const filter = {};
+        if (role && ['buyer', 'seller', 'admin'].includes(role)) {
+            filter.roles = role;
+        }
+        if (q && String(q).trim()) {
+            const regex = new RegExp(String(q).trim(), 'i');
+            filter.$or = [{ name: regex }, { email: regex }, { district: regex }];
+        }
+
+        const [users, counts] = await Promise.all([
+            User.find(filter).select('-password').sort({ createdAt: -1 }).lean(),
+            Artwork.aggregate([{ $group: { _id: '$seller', count: { $sum: 1 } } }])
+        ]);
+
+        const countMap = new Map(counts.map((c) => [String(c._id), c.count]));
+        const enriched = users.map((u) => ({
+            ...u,
+            artworksCount: countMap.get(String(u._id)) || 0
+        }));
+
+        res.json(enriched);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -238,11 +323,78 @@ exports.getUserById = async (req, res) => {
             return res.status(403).json({ error: 'Acesso negado.' });
         }
 
-        const user = await User.findById(req.params.id).select('-password');
+        const user = await User.findById(req.params.id).select('-password').lean();
         if (!user) {
             return res.status(404).json({ error: 'Usuário não encontrado.' });
         }
-        res.json(user);
+
+        const artworks = await Artwork.find({ seller: user._id }).sort({ createdAt: -1 }).lean();
+        res.json({ ...user, artworks });
+    } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ error: 'ID de usuário inválido.' });
+        }
+        res.status(500).json({ error: error.message });
+    }
+};
+
+exports.updateUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            return res.status(404).json({ error: 'Usuário não encontrado.' });
+        }
+
+        if (req.body.name !== undefined) {
+            const trimmedName = String(req.body.name).trim();
+            if (!trimmedName) {
+                return res.status(400).json({ error: 'O nome não pode ficar vazio.' });
+            }
+            user.name = trimmedName;
+        }
+
+        if (req.body.email !== undefined) {
+            const normalizedEmail = String(req.body.email).trim().toLowerCase();
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(normalizedEmail)) {
+                return res.status(400).json({ error: 'E-mail inválido.' });
+            }
+            const conflict = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } });
+            if (conflict) {
+                return res.status(400).json({ error: 'Já existe outro usuário com este e-mail.' });
+            }
+            user.email = normalizedEmail;
+        }
+
+        if (req.body.district !== undefined) {
+            user.district = String(req.body.district).trim();
+        }
+
+        if (req.body.bio !== undefined) {
+            user.bio = String(req.body.bio).trim();
+        }
+
+        if (req.body.roles !== undefined) {
+            const normalized = normalizeRoles(req.body.roles);
+            if (!normalized) {
+                return res.status(400).json({ error: 'Roles inválidas.' });
+            }
+            const isSelf = req.user._id.toString() === user._id.toString();
+            if (isSelf && !normalized.includes('admin')) {
+                return res.status(400).json({ error: 'Você não pode remover sua própria permissão de admin.' });
+            }
+            user.roles = normalized;
+        }
+
+        await user.save();
+
+        const sanitized = user.toObject();
+        delete sanitized.password;
+
+        res.json({
+            message: 'Usuário atualizado com sucesso.',
+            user: sanitized
+        });
     } catch (error) {
         if (error.name === 'CastError') {
             return res.status(400).json({ error: 'ID de usuário inválido.' });
@@ -257,11 +409,22 @@ exports.deleteUser = async (req, res) => {
             return res.status(400).json({ error: 'Você não pode deletar a própria conta por esta rota.' });
         }
 
-        const deletedUser = await User.findByIdAndDelete(req.params.id);
-        if (!deletedUser) {
+        const user = await User.findById(req.params.id);
+        if (!user) {
             return res.status(404).json({ error: 'Usuário não encontrado.' });
         }
-        res.json({ message: 'Usuário deletado com sucesso.' });
+
+        const userArtworks = await Artwork.find({ seller: user._id });
+        userArtworks.forEach((art) => removeLocalUpload(art.imageUrl));
+        const deletedArtworks = await Artwork.deleteMany({ seller: user._id });
+
+        removeLocalUpload(user.avatarUrl);
+        await user.deleteOne();
+
+        res.json({
+            message: 'Usuário deletado com sucesso.',
+            deletedArtworksCount: deletedArtworks.deletedCount
+        });
     } catch (error) {
         if (error.name === 'CastError') {
             return res.status(400).json({ error: 'ID de usuário inválido.' });

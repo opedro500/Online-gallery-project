@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natalart - Painel Administrativo</title>
+    <link rel="stylesheet" href="/assets/style/index.css">
+    <link rel="stylesheet" href="/assets/style/profile.css">
+    <link rel="stylesheet" href="/assets/style/admin.css">
+</head>
+
+<body>
+    <div class="admin-layout">
+        <header class="admin-topbar">
+            <div class="admin-brand">
+                <span class="admin-brand-logo">Natalart</span>
+                <span class="admin-brand-tag">Admin</span>
+            </div>
+
+            <nav class="admin-nav-tabs">
+                <button type="button" class="admin-tab-btn active" data-tab="dashboard">Dashboard</button>
+                <button type="button" class="admin-tab-btn" data-tab="users">Usuários</button>
+                <button type="button" class="admin-tab-btn" data-tab="artworks">Obras</button>
+            </nav>
+
+            <div class="admin-user-actions">
+                <span id="adminName">Admin</span>
+                <button type="button" id="adminLogoutBtn" class="admin-logout-btn">
+                    <i class="fa-solid fa-right-from-bracket"></i> Sair
+                </button>
+            </div>
+        </header>
+
+        <main class="admin-main">
+        <!-- Dashboard -->
+        <section id="tab-dashboard" class="admin-section active">
+            <div class="section-header">
+                <h1>Visão Geral</h1>
+                <button type="button" id="refreshDashboardBtn" class="btn-secondary btn-sm">Atualizar</button>
+            </div>
+            <div class="stats-grid" id="statsGrid"></div>
+        </section>
+
+        <!-- Usuários -->
+        <section id="tab-users" class="admin-section">
+            <div class="section-header">
+                <h1>Gestão de Usuários</h1>
+            </div>
+
+            <div class="toolbar">
+                <input type="text" id="userSearchInput" placeholder="Buscar por nome, e-mail ou bairro...">
+                <select id="userRoleFilter">
+                    <option value="">Todos os papéis</option>
+                    <option value="buyer">Clientes</option>
+                    <option value="seller">Artistas</option>
+                    <option value="admin">Admins</option>
+                </select>
+                <button type="button" id="filterUsersBtn" class="btn-primary">Filtrar</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Usuário</th>
+                            <th>E-mail</th>
+                            <th>Bairro</th>
+                            <th>Papel</th>
+                            <th>Obras</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Obras -->
+        <section id="tab-artworks" class="admin-section">
+            <div class="section-header">
+                <h1>Gestão de Obras (Artworks)</h1>
+                <button type="button" id="openNewArtworkBtn" class="btn-primary">
+                    <i class="fa-solid fa-plus"></i> Nova Obra
+                </button>
+            </div>
+
+            <div class="toolbar">
+                <input type="text" id="artworkSearchInput" placeholder="Buscar obra por título ou descrição...">
+                <select id="artworkCategoryFilter">
+                    <option value="">Todas as categorias</option>
+                    <option value="Paintings">Pinturas</option>
+                    <option value="Photography">Fotografia</option>
+                    <option value="Illustrations">Ilustrações</option>
+                    <option value="Architecture">Arquitetura</option>
+                    <option value="Sculptures">Esculturas</option>
+                    <option value="Drawings">Desenhos</option>
+                </select>
+                <select id="artworkStatusFilter">
+                    <option value="">Todos os status</option>
+                    <option value="available">Disponível</option>
+                    <option value="sold">Vendida</option>
+                    <option value="inactive">Inativa</option>
+                </select>
+                <button type="button" id="filterArtworksBtn" class="btn-primary">Filtrar</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Imagem</th>
+                            <th>Título</th>
+                            <th>Artista</th>
+                            <th>Categoria</th>
+                            <th>Preço</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="artworksTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+        </main>
+    </div>
+
+    <!-- Modal: Obras do Usuário -->
+    <div id="userArtworksModal" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="userArtworksModalTitle">Obras do Usuário</h2>
+                <button type="button" class="modal-close" data-close="userArtworksModal">&times;</button>
+            </div>
+            <div id="userArtworksModalInfo"></div>
+            <div id="userArtworksModalGrid" class="modal-artworks-grid"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Editar Usuário -->
+    <div id="editUserModal" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Editar Usuário</h2>
+                <button type="button" class="modal-close" data-close="editUserModal">&times;</button>
+            </div>
+            <form id="editUserForm" class="panel-form">
+                <input type="hidden" id="editUserId">
+                <div class="form-field">
+                    <label for="editUserName">Nome *</label>
+                    <input type="text" id="editUserName" required>
+                </div>
+                <div class="form-field">
+                    <label for="editUserEmail">E-mail *</label>
+                    <input type="email" id="editUserEmail" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="editUserDistrict">Bairro</label>
+                        <input type="text" id="editUserDistrict">
+                    </div>
+                    <div class="form-field">
+                        <label for="editUserRoleMode">Perfil / Role *</label>
+                        <select id="editUserRoleMode" required>
+                            <option value="buyer">Cliente</option>
+                            <option value="seller">Cliente + Artista</option>
+                            <option value="admin">Admin (exclusivo)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="editUserBio">Bio</label>
+                    <textarea id="editUserBio"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn-primary">Salvar Usuário</button>
+                    <button type="button" class="btn-secondary" data-close="editUserModal">Cancelar</button>
+                </div>
+                <p id="editUserMsg" class="feedback-msg"></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Criar / Editar Obra -->
+    <div id="artworkModal" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="artworkModalTitle">Nova Obra</h2>
+                <button type="button" class="modal-close" data-close="artworkModal">&times;</button>
+            </div>
+            <form id="adminArtworkForm" class="panel-form">
+                <input type="hidden" id="adminArtworkId">
+                <div class="form-field">
+                    <label for="adminArtworkSeller">Artista Responsável *</label>
+                    <select id="adminArtworkSeller" required></select>
+                </div>
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="adminArtworkTitle">Título *</label>
+                        <input type="text" id="adminArtworkTitle" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="adminArtworkCategory">Categoria *</label>
+                        <select id="adminArtworkCategory" required>
+                            <option value="">Selecione...</option>
+                            <option value="Paintings">Pinturas</option>
+                            <option value="Photography">Fotografia</option>
+                            <option value="Illustrations">Ilustrações</option>
+                            <option value="Architecture">Arquitetura</option>
+                            <option value="Sculptures">Esculturas</option>
+                            <option value="Drawings">Desenhos</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="adminArtworkPrice">Preço (R$) *</label>
+                        <input type="number" id="adminArtworkPrice" min="0" step="0.01" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="adminArtworkStatus">Status</label>
+                        <select id="adminArtworkStatus">
+                            <option value="available">Disponível</option>
+                            <option value="sold">Vendida</option>
+                            <option value="inactive">Inativa</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="adminArtworkDimensions">Dimensões</label>
+                        <input type="text" id="adminArtworkDimensions" placeholder="Ex.: 60x80 cm">
+                    </div>
+                    <div class="form-field">
+                        <label for="adminArtworkYear">Ano</label>
+                        <input type="number" id="adminArtworkYear" min="1900" max="2100">
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="adminArtworkDescription">Descrição *</label>
+                    <textarea id="adminArtworkDescription" required></textarea>
+                </div>
+                <div class="form-field">
+                    <label for="adminArtworkImage">Imagem da obra (JPG, PNG ou WEBP - máx. 5MB)</label>
+                    <input type="file" id="adminArtworkImage" accept="image/jpeg,image/png,image/webp">
+                    <img id="adminArtworkPreview" class="image-preview" alt="Pré-visualização">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn-primary" id="saveAdminArtworkBtn">Salvar Obra</button>
+                    <button type="button" class="btn-secondary" data-close="artworkModal">Cancelar</button>
+                </div>
+                <p id="adminArtworkMsg" class="feedback-msg"></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/js/all.min.js"
+        integrity="sha512-6sSYJqDreZRZGkJ3b+YfdhB3MzmuP9R7X1QZ6g5aIXhRvR1Y/N/P47jmnkENm7YL3oqsmI6AK+V6AD99uWDnIw=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/assets/js/admin.js"></script>
+</body>
+
+</html>

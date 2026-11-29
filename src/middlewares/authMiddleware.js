@@ -49,7 +49,7 @@ async function authenticatePage(req, res, next) {
 async function redirectIfAuthenticated(req, res, next) {
     const user = await resolveUserFromRequest(req);
     if (user) {
-        return res.redirect('/home');
+        return res.redirect(user.roles.includes('admin') ? '/admin' : '/home');
     }
     next();
 }
@@ -77,7 +77,7 @@ function authorizePage(...allowedRoles) {
 
         const hasPermission = req.user.roles.some((role) => allowedRoles.includes(role));
         if (!hasPermission) {
-            return res.redirect('/home');
+            return res.redirect(req.user.roles.includes('admin') ? '/admin' : '/home');
         }
 
         next();

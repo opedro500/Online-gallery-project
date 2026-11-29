@@ -45,16 +45,20 @@ app.get(['/register', '/register.html'], redirectIfAuthenticated, (req, res) => 
     res.sendFile(path.join(viewsDir, 'register.html'));
 });
 
-app.get(['/home', '/home.html'], authenticatePage, (req, res) => {
+app.get(['/home', '/home.html'], authenticatePage, authorizePage('buyer', 'seller'), (req, res) => {
     res.sendFile(path.join(viewsDir, 'home.html'));
 });
 
-app.get(['/profile', '/profile.html'], authenticatePage, (req, res) => {
+app.get(['/profile', '/profile.html'], authenticatePage, authorizePage('buyer', 'seller'), (req, res) => {
     res.sendFile(path.join(viewsDir, 'profile.html'));
 });
 
-app.get(['/seller', '/seller.html'], authenticatePage, authorizePage('seller', 'admin'), (req, res) => {
+app.get(['/seller', '/seller.html'], authenticatePage, authorizePage('seller'), (req, res) => {
     res.sendFile(path.join(viewsDir, 'seller.html'));
+});
+
+app.get(['/admin', '/admin.html'], authenticatePage, authorizePage('admin'), (req, res) => {
+    res.sendFile(path.join(viewsDir, 'admin.html'));
 });
 
 // Tratamento de erros de upload (Multer)

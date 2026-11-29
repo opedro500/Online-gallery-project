@@ -28,10 +28,12 @@ async function seedAdmin() {
 
         const existingUser = await User.findOne({ email: adminEmail });
         if (existingUser) {
-            if (!existingUser.roles.includes('admin')) {
-                existingUser.roles.push('admin');
+            const isExclusiveAdmin =
+                existingUser.roles.length === 1 && existingUser.roles[0] === 'admin';
+            if (!isExclusiveAdmin) {
+                existingUser.roles = ['admin'];
                 await existingUser.save();
-                console.log(`Usuário existente (${adminEmail}) promovido para admin.`);
+                console.log(`Usuário existente (${adminEmail}) atualizado para role exclusiva admin.`);
             } else {
                 console.log(`Admin (${adminEmail}) já existe no banco.`);
             }
@@ -45,7 +47,7 @@ async function seedAdmin() {
             name: adminName,
             email: adminEmail,
             password: hashedPassword,
-            roles: ['buyer', 'seller', 'admin']
+            roles: ['admin']
         });
 
         console.log(`Admin criado com sucesso: ${adminEmail}`);

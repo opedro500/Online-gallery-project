@@ -227,10 +227,15 @@ exports.updateOrderStatus = async (req, res) => {
 
         if (status === 'cancelled') {
             if (!isBuyer && !isAdmin) {
-                return res.status(403).json({ error: 'Apenas o comprador pode cancelar este pedido.' });
+                return res.status(403).json({ error: 'Apenas o comprador ou administrador pode cancelar este pedido.' });
             }
-            if (order.status !== 'paid') {
-                return res.status(400).json({ error: 'Apenas pedidos pagos (ainda não enviados) podem ser cancelados.' });
+            const cancellableStatuses = isAdmin ? ['paid', 'shipped'] : ['paid'];
+            if (!cancellableStatuses.includes(order.status)) {
+                return res.status(400).json({
+                    error: isAdmin
+                        ? 'Apenas pedidos pagos ou enviados podem ser cancelados.'
+                        : 'Apenas pedidos pagos (ainda não enviados) podem ser cancelados.'
+                });
             }
 
             // Devolve o estoque das obras ao cancelar o pedido
@@ -264,11 +269,31 @@ exports.updateOrderStatus = async (req, res) => {
 
 exports.getAllOrders = async (req, res) => {
     try {
-        const orders = await Order.find()
+        const { status, q } = req.query;
+        const filter = {};
+        if (status && ['paid', 'shipped', 'delivered', 'cancelled'].includes(status)) {
+            filter.status = status;
+        }
+
+        let orders = await Order.find(filter)
             .populate('buyer', 'name email')
             .populate('items.seller', 'name email')
             .sort({ createdAt: -1 })
             .lean();
+
+        if (q && String(q).trim()) {
+            const term = String(q).trim().toLowerCase();
+            orders = orders.filter((order) => {
+                const idMatch = String(order._id).toLowerCase().includes(term);
+                const buyerName = (order.buyer?.name || '').toLowerCase().includes(term);
+                const buyerEmail = (order.buyer?.email || '').toLowerCase().includes(term);
+                const itemMatch = (order.items || []).some((i) =>
+                    (i.title || '').toLowerCase().includes(term)
+                );
+                return idMatch || buyerName || buyerEmail || itemMatch;
+            });
+        }
+
         res.json(orders);
     } catch (error) {
         res.status(500).json({ error: error.message });

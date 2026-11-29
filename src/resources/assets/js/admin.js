@@ -19,6 +19,13 @@ const STATUS_LABELS = {
     inactive: 'Inativa'
 };
 
+const ORDER_STATUS_LABELS = {
+    paid: 'Pago',
+    shipped: 'Enviado',
+    delivered: 'Entregue',
+    cancelled: 'Cancelado'
+};
+
 let currentAdmin = null;
 let cachedUsers = [];
 let cachedArtworks = [];
@@ -59,6 +66,7 @@ document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
         if (btn.dataset.tab === 'dashboard') loadStats();
         if (btn.dataset.tab === 'users') loadUsers();
         if (btn.dataset.tab === 'artworks') loadArtworks();
+        if (btn.dataset.tab === 'orders') loadOrders();
     });
 });
 
@@ -86,7 +94,8 @@ async function loadStats() {
         { label: 'Administradores', value: stats.totalAdmins },
         { label: 'Total de Obras', value: stats.totalArtworks },
         { label: 'Obras Disponíveis', value: stats.availableArtworks },
-        { label: 'Obras Vendidas', value: stats.soldArtworks }
+        { label: 'Obras Esgotadas', value: stats.soldArtworks },
+        { label: 'Total de Pedidos', value: stats.totalOrders ?? 0 }
     ];
 
     const grid = document.getElementById('statsGrid');
@@ -518,6 +527,164 @@ async function toggleArtworkActive(art) {
         await window.NatalartPopup.alert({
             title: 'Erro ao atualizar obra',
             message: data.error || 'Não foi possível alterar o status da obra.',
+            type: 'error'
+        });
+    }
+}
+
+// Pedidos (listagem e cancelamento)
+function formatDate(iso) {
+    return new Date(iso).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+    });
+}
+
+async function loadOrders() {
+    const q = document.getElementById('orderSearchInput').value.trim();
+    const status = document.getElementById('orderStatusFilter').value;
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+
+    const res = await fetch(`/api/orders?${params.toString()}`);
+    if (!res.ok) return;
+    const orders = await res.json();
+
+    const tbody = document.getElementById('ordersTableBody');
+    tbody.innerHTML = '';
+
+    if (!orders.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhum pedido encontrado.</td></tr>';
+        return;
+    }
+
+    orders.forEach((order) => {
+        const tr = document.createElement('tr');
+        const shortId = `#${String(order._id).slice(-6).toUpperCase()}`;
+        const buyerName = order.buyer?.name || 'Usuário removido';
+        const buyerEmail = order.buyer?.email || '';
+        const totalUnits = (order.items || []).reduce((sum, i) => sum + (i.quantity || 1), 0);
+        const addr = order.shippingAddress
+            ? `${order.shippingAddress.street || ''}, ${order.shippingAddress.neighborhood || ''}`
+            : '—';
+        const canCancel = ['paid', 'shipped'].includes(order.status);
+
+        tr.innerHTML = `
+            <td>
+                <strong>${shortId}</strong>
+                <div style="font-size:0.8rem;color:#555;">${formatDate(order.createdAt)}</div>
+            </td>
+            <td>
+                <div>${buyerName}</div>
+                <div style="font-size:0.8rem;color:#555;">${buyerEmail}</div>
+            </td>
+            <td>
+                <button type="button" class="btn-secondary btn-sm view-order-items-btn">
+                    Visualizar (${totalUnits})
+                </button>
+            </td>
+            <td style="font-size:0.85rem;">${addr}</td>
+            <td><strong>${formatCurrency(order.totalPrice)}</strong></td>
+            <td><span class="role-badge status-${order.status}">${ORDER_STATUS_LABELS[order.status] || order.status}</span></td>
+            <td>
+                <div class="table-actions">
+                    ${canCancel ? '<button type="button" class="btn-danger btn-sm cancel-order-btn">Cancelar</button>' : '<span style="color:#777;font-size:0.82rem;">—</span>'}
+                </div>
+            </td>
+        `;
+
+        tr.querySelector('.view-order-items-btn').addEventListener('click', () => openOrderDetailsModal(order));
+
+        const cancelBtn = tr.querySelector('.cancel-order-btn');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', () => cancelOrderAsAdmin(order));
+        }
+        tbody.appendChild(tr);
+    });
+}
+
+function openOrderDetailsModal(order) {
+    const shortId = `#${String(order._id).slice(-6).toUpperCase()}`;
+    const buyerName = order.buyer?.name || 'Usuário removido';
+    const buyerEmail = order.buyer?.email || '—';
+    const addr = order.shippingAddress || {};
+
+    document.getElementById('orderDetailsModalTitle').textContent = `Detalhes do Pedido ${shortId}`;
+    document.getElementById('orderDetailsModalInfo').innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:6px; font-size:0.92rem;">
+            <p><strong>Comprador:</strong> ${buyerName} (${buyerEmail})</p>
+            <p><strong>Data:</strong> ${formatDate(order.createdAt)} &nbsp;|&nbsp; <strong>Status:</strong> <span class="role-badge status-${order.status}">${ORDER_STATUS_LABELS[order.status] || order.status}</span></p>
+            <p><strong>Entrega:</strong> ${addr.street || ''}, ${addr.neighborhood || ''} ${addr.city ? `— ${addr.city}` : ''}</p>
+            ${addr.notes ? `<p><strong>Observações:</strong> ${addr.notes}</p>` : ''}
+            <p><strong>Total do Pedido:</strong> ${formatCurrency(order.totalPrice)}</p>
+        </div>
+    `;
+
+    const grid = document.getElementById('orderDetailsModalItems');
+    grid.innerHTML = '';
+
+    const items = order.items || [];
+    if (!items.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Nenhum item neste pedido.</div>';
+    } else {
+        items.forEach((item) => {
+            const qty = item.quantity || 1;
+            const subtotal = Number(item.price || 0) * qty;
+            const sellerName = item.seller?.name || 'Artista removido';
+            const sellerEmail = item.seller?.email || '';
+
+            const card = document.createElement('div');
+            card.className = 'artwork-card';
+            card.innerHTML = `
+                <img src="${item.imageUrl}" alt="${item.title}">
+                <div class="artwork-card-body">
+                    <h3>${item.title}</h3>
+                    <p style="font-size:0.85rem; color:#444;">
+                        <strong>Artista:</strong> ${sellerName}
+                        ${sellerEmail ? `<br><span style="color:#666;">${sellerEmail}</span>` : ''}
+                    </p>
+                    <div class="artwork-meta">
+                        <span>Qtd.: <strong>${qty}x</strong></span>
+                        <span>Unit.: ${formatCurrency(item.price)}</span>
+                    </div>
+                    <p class="artwork-price">Subtotal: ${formatCurrency(subtotal)}</p>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    openModal('orderDetailsModal');
+}
+
+document.getElementById('filterOrdersBtn').addEventListener('click', loadOrders);
+
+async function cancelOrderAsAdmin(order) {
+    const shortId = `#${String(order._id).slice(-6).toUpperCase()}`;
+    const confirmed = await window.NatalartPopup.confirm({
+        title: 'Cancelar Pedido',
+        message: `Deseja realmente cancelar o pedido ${shortId}? O estoque das obras incluídas será devolvido automaticamente.`,
+        confirmText: 'Cancelar pedido',
+        cancelText: 'Voltar',
+        danger: true
+    });
+    if (!confirmed) return;
+
+    const res = await fetch(`/api/orders/${order._id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled' })
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+        await Promise.all([loadOrders(), loadStats(), loadArtworks()]);
+    } else {
+        await window.NatalartPopup.alert({
+            title: 'Erro ao cancelar',
+            message: data.error || 'Não foi possível cancelar o pedido.',
             type: 'error'
         });
     }

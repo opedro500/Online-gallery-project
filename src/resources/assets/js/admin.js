@@ -225,6 +225,20 @@ async function openUserArtworksModal(userId) {
     openModal('userArtworksModal');
 }
 
+function syncDistrictRequirement() {
+    const roleMode = document.getElementById('editUserRoleMode').value;
+    const districtInput = document.getElementById('editUserDistrict');
+    const districtLabel = document.getElementById('editUserDistrictLabel');
+    const isSeller = roleMode === 'seller';
+
+    districtInput.required = isSeller;
+    if (districtLabel) {
+        districtLabel.textContent = isSeller ? 'Bairro *' : 'Bairro';
+    }
+}
+
+document.getElementById('editUserRoleMode').addEventListener('change', syncDistrictRequirement);
+
 function openEditUserModal(user) {
     document.getElementById('editUserId').value = user._id;
     document.getElementById('editUserName').value = user.name || '';
@@ -241,6 +255,7 @@ function openEditUserModal(user) {
         roleSelect.value = 'buyer';
     }
 
+    syncDistrictRequirement();
     document.getElementById('editUserMsg').textContent = '';
     openModal('editUserModal');
 }
@@ -249,6 +264,7 @@ document.getElementById('editUserForm').addEventListener('submit', async (e) => 
     e.preventDefault();
     const id = document.getElementById('editUserId').value;
     const roleMode = document.getElementById('editUserRoleMode').value;
+    const district = document.getElementById('editUserDistrict').value.trim();
     const roles =
         roleMode === 'admin' ? ['admin'] : roleMode === 'seller' ? ['buyer', 'seller'] : ['buyer'];
 
@@ -256,13 +272,19 @@ document.getElementById('editUserForm').addEventListener('submit', async (e) => 
     msg.className = 'feedback-msg';
     msg.textContent = '';
 
+    if (roleMode === 'seller' && !district) {
+        msg.className = 'feedback-msg error';
+        msg.textContent = 'O bairro é obrigatório para usuários com papel de Artista.';
+        return;
+    }
+
     const res = await fetch(`/api/users/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             name: document.getElementById('editUserName').value.trim(),
             email: document.getElementById('editUserEmail').value.trim(),
-            district: document.getElementById('editUserDistrict').value.trim(),
+            district,
             bio: document.getElementById('editUserBio').value.trim(),
             roles
         })

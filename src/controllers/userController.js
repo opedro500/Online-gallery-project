@@ -185,6 +185,10 @@ exports.updateMe = async (req, res) => {
             removeLocalUpload(oldAvatar);
         }
 
+        if (user.roles.includes('seller') && !String(user.district || '').trim()) {
+            return res.status(400).json({ error: 'O bairro é obrigatório para usuários com papel de Artista.' });
+        }
+
         await user.save();
 
         res.json({
@@ -389,6 +393,10 @@ exports.updateUser = async (req, res) => {
                 return res.status(400).json({ error: 'Você não pode remover sua própria permissão de admin.' });
             }
             user.roles = normalized;
+        }
+
+        if (user.roles.includes('seller') && !String(user.district || '').trim()) {
+            return res.status(400).json({ error: 'O bairro é obrigatório para usuários com papel de Artista.' });
         }
 
         await user.save();

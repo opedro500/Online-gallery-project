@@ -189,6 +189,79 @@ exports.getMySales = async (req, res) => {
     }
 };
 
+exports.updateOrderStatus = async (req, res) => {
+    try {
+        const { status } = req.body;
+        const allowedTargets = ['shipped', 'delivered', 'cancelled'];
+        if (!allowedTargets.includes(status)) {
+            return res.status(400).json({ error: 'Status de pedido inválido.' });
+        }
+
+        const order = await Order.findById(req.params.id);
+        if (!order) {
+            return res.status(404).json({ error: 'Pedido não encontrado.' });
+        }
+
+        const userId = String(req.user._id);
+        const isAdmin = req.user.roles.includes('admin');
+        const isBuyer = String(order.buyer) === userId;
+        const isSeller = order.items.some((item) => String(item.seller) === userId);
+
+        if (status === 'shipped') {
+            if (!isSeller && !isAdmin) {
+                return res.status(403).json({ error: 'Apenas o artista responsável pode marcar como enviado.' });
+            }
+            if (order.status !== 'paid') {
+                return res.status(400).json({ error: 'Apenas pedidos pagos podem ser marcados como enviados.' });
+            }
+        }
+
+        if (status === 'delivered') {
+            if (!isBuyer && !isAdmin) {
+                return res.status(403).json({ error: 'Apenas o comprador pode confirmar o recebimento.' });
+            }
+            if (order.status !== 'shipped') {
+                return res.status(400).json({ error: 'O pedido precisa estar enviado antes de confirmar recebimento.' });
+            }
+        }
+
+        if (status === 'cancelled') {
+            if (!isBuyer && !isAdmin) {
+                return res.status(403).json({ error: 'Apenas o comprador pode cancelar este pedido.' });
+            }
+            if (order.status !== 'paid') {
+                return res.status(400).json({ error: 'Apenas pedidos pagos (ainda não enviados) podem ser cancelados.' });
+            }
+
+            // Devolve o estoque das obras ao cancelar o pedido
+            for (const item of order.items) {
+                const qty = item.quantity || 1;
+                const art = await Artwork.findById(item.artwork);
+                if (art) {
+                    art.quantity = (art.quantity || 0) + qty;
+                    if (art.status === 'sold' && art.quantity > 0) {
+                        art.status = 'available';
+                    }
+                    await art.save();
+                }
+            }
+        }
+
+        order.status = status;
+        await order.save();
+
+        res.json({
+            message: 'Status do pedido atualizado com sucesso.',
+            order
+        });
+    } catch (error) {
+        if (error.name === 'CastError') {
+            return res.status(400).json({ error: 'ID de pedido inválido.' });
+        }
+        res.status(500).json({ error: error.message });
+    }
+};
+
 exports.getAllOrders = async (req, res) => {
     try {
         const orders = await Order.find()

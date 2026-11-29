@@ -27,7 +27,7 @@ const orderSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['pending', 'paid', 'shipped', 'delivered', 'cancelled'],
+        enum: ['paid', 'shipped', 'delivered', 'cancelled'],
         default: 'paid'
     }
 }, { timestamps: true });

@@ -35,7 +35,6 @@ function renderUserProfile(user) {
 }
 
 const ORDER_STATUS_LABELS = {
-    pending: 'Pendente',
     paid: 'Pago',
     shipped: 'Enviado',
     delivered: 'Entregue',
@@ -57,6 +56,27 @@ function formatDate(iso) {
     });
 }
 
+async function changeOrderStatus(orderId, status, confirmMessage) {
+    if (confirmMessage && !confirm(confirmMessage)) return;
+
+    const res = await fetch(`/api/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+        await loadPurchases();
+        const salesSection = document.getElementById('sales-section');
+        if (salesSection && salesSection.style.display !== 'none') {
+            await loadSales();
+        }
+    } else {
+        alert(data.error || 'Não foi possível atualizar o status do pedido.');
+    }
+}
+
 async function loadPurchases() {
     const container = document.getElementById('purchasesList');
     if (!container) return;
@@ -70,39 +90,66 @@ async function loadPurchases() {
         return;
     }
 
-    container.innerHTML = orders
-        .map(
-            (order) => `
-            <article class="order-card">
-                <div class="order-card-header">
-                    <span><strong>Pedido #${order._id.slice(-6).toUpperCase()}</strong> • ${formatDate(order.createdAt)}</span>
-                    <span class="role-badge seller">${ORDER_STATUS_LABELS[order.status] || order.status}</span>
-                </div>
-                <div class="order-items-row">
-                    ${order.items
-                        .map(
-                            (item) => `
-                            <div class="order-item-mini">
-                                <img src="${item.imageUrl}" alt="${item.title}">
-                                <div>
-                                    <strong>${item.title} (${item.quantity || 1}x)</strong>
-                                    <p style="font-size: 0.85rem; color: #555;">
-                                        Artista: ${item.seller?.name || 'Natalart'} • ${formatCurrency(item.price)}
-                                    </p>
-                                </div>
+    container.innerHTML = '';
+    orders.forEach((order) => {
+        const card = document.createElement('article');
+        card.className = 'order-card';
+
+        const canCancel = order.status === 'paid';
+        const canReceive = order.status === 'shipped';
+
+        card.innerHTML = `
+            <div class="order-card-header">
+                <span><strong>Pedido #${order._id.slice(-6).toUpperCase()}</strong> • ${formatDate(order.createdAt)}</span>
+                <span class="role-badge status-${order.status}">${ORDER_STATUS_LABELS[order.status] || order.status}</span>
+            </div>
+            <div class="order-items-row">
+                ${order.items
+                    .map(
+                        (item) => `
+                        <div class="order-item-mini">
+                            <img src="${item.imageUrl}" alt="${item.title}">
+                            <div>
+                                <strong>${item.title} (${item.quantity || 1}x)</strong>
+                                <p style="font-size: 0.85rem; color: #555;">
+                                    Artista: ${item.seller?.name || 'Natalart'} • ${formatCurrency(item.price)}
+                                </p>
                             </div>
-                        `
-                        )
-                        .join('')}
-                </div>
-                <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.9rem;">
-                    <span>Entrega: ${order.shippingAddress?.street || ''}, ${order.shippingAddress?.neighborhood || ''} (${order.shippingAddress?.city || ''})</span>
-                    <strong>Total: ${formatCurrency(order.totalPrice)}</strong>
-                </div>
-            </article>
-        `
-        )
-        .join('');
+                        </div>
+                    `
+                    )
+                    .join('')}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.9rem;">
+                <span>Entrega: ${order.shippingAddress?.street || ''}, ${order.shippingAddress?.neighborhood || ''} (${order.shippingAddress?.city || ''})</span>
+                <strong>Total: ${formatCurrency(order.totalPrice)}</strong>
+            </div>
+            ${
+                canReceive || canCancel
+                    ? `<div class="btn-group" style="margin-top: 6px;">
+                           ${canReceive ? '<button type="button" class="btn-primary btn-sm receive-order-btn">Pedido recebido</button>' : ''}
+                           ${canCancel ? '<button type="button" class="btn-danger btn-sm cancel-order-btn">Cancelar pedido</button>' : ''}
+                       </div>`
+                    : ''
+            }
+        `;
+
+        const receiveBtn = card.querySelector('.receive-order-btn');
+        if (receiveBtn) {
+            receiveBtn.addEventListener('click', () =>
+                changeOrderStatus(order._id, 'delivered', 'Confirmar que você recebeu este pedido?')
+            );
+        }
+
+        const cancelBtn = card.querySelector('.cancel-order-btn');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', () =>
+                changeOrderStatus(order._id, 'cancelled', 'Tem certeza que deseja cancelar este pedido?')
+            );
+        }
+
+        container.appendChild(card);
+    });
 }
 
 async function loadSales() {
@@ -120,37 +167,54 @@ async function loadSales() {
         return;
     }
 
-    container.innerHTML = sales
-        .map(
-            (sale) => `
-            <article class="order-card">
-                <div class="order-card-header">
-                    <span><strong>Venda #${sale._id.slice(-6).toUpperCase()}</strong> • ${formatDate(sale.createdAt)} • Comprador: ${sale.buyer?.name || 'Cliente'}</span>
-                    <span class="role-badge seller">${ORDER_STATUS_LABELS[sale.status] || sale.status}</span>
-                </div>
-                <div class="order-items-row">
-                    ${sale.items
-                        .map(
-                            (item) => `
-                            <div class="order-item-mini">
-                                <img src="${item.imageUrl}" alt="${item.title}">
-                                <div>
-                                    <strong>${item.title} (${item.quantity || 1}x)</strong>
-                                    <p style="font-size: 0.85rem; color: #555;">${formatCurrency(item.price)}</p>
-                                </div>
+    container.innerHTML = '';
+    sales.forEach((sale) => {
+        const card = document.createElement('article');
+        card.className = 'order-card';
+        const canShip = sale.status === 'paid';
+
+        card.innerHTML = `
+            <div class="order-card-header">
+                <span><strong>Venda #${sale._id.slice(-6).toUpperCase()}</strong> • ${formatDate(sale.createdAt)} • Comprador: ${sale.buyer?.name || 'Cliente'}</span>
+                <span class="role-badge status-${sale.status}">${ORDER_STATUS_LABELS[sale.status] || sale.status}</span>
+            </div>
+            <div class="order-items-row">
+                ${sale.items
+                    .map(
+                        (item) => `
+                        <div class="order-item-mini">
+                            <img src="${item.imageUrl}" alt="${item.title}">
+                            <div>
+                                <strong>${item.title} (${item.quantity || 1}x)</strong>
+                                <p style="font-size: 0.85rem; color: #555;">${formatCurrency(item.price)}</p>
                             </div>
-                        `
-                        )
-                        .join('')}
-                </div>
-                <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.9rem;">
-                    <span>Entregar em: ${sale.shippingAddress?.street || ''}, ${sale.shippingAddress?.neighborhood || ''}</span>
-                    <strong>Seu total: ${formatCurrency(sale.sellerTotal)}</strong>
-                </div>
-            </article>
-        `
-        )
-        .join('');
+                        </div>
+                    `
+                    )
+                    .join('')}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.9rem;">
+                <span>Entregar em: ${sale.shippingAddress?.street || ''}, ${sale.shippingAddress?.neighborhood || ''}</span>
+                <strong>Seu total: ${formatCurrency(sale.sellerTotal)}</strong>
+            </div>
+            ${
+                canShip
+                    ? `<div class="btn-group" style="margin-top: 6px;">
+                           <button type="button" class="btn-primary btn-sm ship-order-btn">Entregue aos correios</button>
+                       </div>`
+                    : ''
+            }
+        `;
+
+        const shipBtn = card.querySelector('.ship-order-btn');
+        if (shipBtn) {
+            shipBtn.addEventListener('click', () =>
+                changeOrderStatus(sale._id, 'shipped', 'Confirmar que o pedido foi entregue aos correios?')
+            );
+        }
+
+        container.appendChild(card);
+    });
 }
 
 async function loadProfile() {

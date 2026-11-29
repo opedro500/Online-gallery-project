@@ -66,7 +66,8 @@ function startEdit(artwork) {
     formTitle.textContent = 'Editar Obra';
     submitBtn.textContent = 'Salvar Alterações';
     cancelEditBtn.style.display = 'inline-flex';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const formSection = document.getElementById('artworkFormSection');
+    if (formSection) formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function deleteArtworkById(id) {

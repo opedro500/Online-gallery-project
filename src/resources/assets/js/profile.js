@@ -20,7 +20,8 @@ function renderUserProfile(user) {
 
     const badgesContainer = document.getElementById('roleBadges');
     badgesContainer.innerHTML = '';
-    (user.roles || []).forEach((role) => {
+    const visibleRoles = (user.roles || []).filter((role) => role === 'seller');
+    visibleRoles.forEach((role) => {
         const badge = document.createElement('span');
         badge.className = `role-badge ${role}`;
         badge.textContent = ROLE_LABELS[role] || role;

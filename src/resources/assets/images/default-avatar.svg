@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Avatar padrão">
+  <rect width="128" height="128" fill="#E8E9EB" />
+  <circle cx="64" cy="46" r="19" fill="#999999" />
+  <path d="M30 97c0-16.5 15.2-26 34-26s34 9.5 34 26a4 4 0 0 1-4 4H34a4 4 0 0 1-4-4Z" fill="#999999" />
+</svg>

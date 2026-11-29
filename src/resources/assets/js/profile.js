@@ -16,9 +16,7 @@ function renderUserProfile(user) {
     if (artistDistrict && !artistDistrict.value) artistDistrict.value = user.district || '';
     if (artistBio && !artistBio.value) artistBio.value = user.bio || '';
 
-    if (user.avatarUrl) {
-        document.getElementById('avatarPreview').src = user.avatarUrl;
-    }
+    document.getElementById('avatarPreview').src = user.avatarUrl || '/assets/images/default-avatar.svg';
 
     const badgesContainer = document.getElementById('roleBadges');
     badgesContainer.innerHTML = '';

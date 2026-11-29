@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
         enum: ['buyer', 'seller', 'admin'],
         default: ['buyer']
     },
-    avatarUrl: { type: String, default: '' },
+    avatarUrl: { type: String, default: '/assets/images/default-avatar.svg' },
     bio: { type: String, default: '', trim: true },
     district: { type: String, default: '', trim: true }
 }, { timestamps: true });

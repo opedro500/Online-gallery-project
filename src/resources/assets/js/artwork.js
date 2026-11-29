@@ -9,7 +9,7 @@ const CATEGORY_LABELS = {
 
 const STATUS_LABELS = {
     available: 'Disponível',
-    sold: 'Vendida',
+    sold: 'Esgotada',
     inactive: 'Inativa'
 };
 
@@ -49,17 +49,23 @@ async function loadArtworkDetails() {
     const seller = art.seller || {};
     const sellerAvatar = seller.avatarUrl || '/assets/images/default-avatar.svg';
     const isOwnArtwork = currentUser && String(currentUser.id) === String(seller._id);
+    const stock = art.quantity ?? 1;
+    const isAvailable = art.status === 'available' && stock > 0;
     const inCart = window.NatalartCart.hasInCart(art._id);
 
     let actionHtml = '';
-    if (art.status !== 'available') {
-        actionHtml = `<button type="button" class="btn-secondary" disabled>Obra ${STATUS_LABELS[art.status] || art.status}</button>`;
+    if (!isAvailable) {
+        actionHtml = `<button type="button" class="btn-secondary" disabled>Obra ${STATUS_LABELS[art.status] || 'Esgotada'}</button>`;
     } else if (isOwnArtwork) {
         actionHtml = `<a href="/seller" class="btn-secondary">Esta obra é sua — Gerenciar em Minhas Obras</a>`;
     } else if (inCart) {
         actionHtml = `<a href="/cart" class="btn-primary"><i class="fa-solid fa-check"></i> Já no Carrinho — Ir para o Carrinho</a>`;
     } else {
-        actionHtml = `<button type="button" id="addToCartBtn" class="btn-primary"><i class="fa-solid fa-cart-plus"></i> Adicionar ao Carrinho</button>`;
+        const qtySelector =
+            stock > 1
+                ? `<input type="number" id="buyQuantity" min="1" max="${stock}" value="1" style="width: 80px; padding: 10px; border: 1px solid var(--color-blue-800); font-family: 'Poppins', sans-serif;">`
+                : '';
+        actionHtml = `${qtySelector}<button type="button" id="addToCartBtn" class="btn-primary"><i class="fa-solid fa-cart-plus"></i> Adicionar ao Carrinho</button>`;
     }
 
     container.innerHTML = `
@@ -70,7 +76,7 @@ async function loadArtworkDetails() {
         <div class="artwork-detail-info">
             <div class="artwork-specs">
                 <span class="role-badge">${CATEGORY_LABELS[art.category] || art.category}</span>
-                <span class="role-badge ${art.status === 'available' ? 'seller' : ''}">${STATUS_LABELS[art.status] || art.status}</span>
+                <span class="role-badge ${isAvailable ? 'seller' : ''}">${isAvailable ? `Disponível (${stock} un.)` : (STATUS_LABELS[art.status] || 'Esgotada')}</span>
                 ${art.dimensions ? `<span class="role-badge">${art.dimensions}</span>` : ''}
                 ${art.year ? `<span class="role-badge">${art.year}</span>` : ''}
             </div>
@@ -98,10 +104,15 @@ async function loadArtworkDetails() {
     const addBtn = document.getElementById('addToCartBtn');
     if (addBtn) {
         addBtn.addEventListener('click', () => {
+            const qtyInput = document.getElementById('buyQuantity');
+            const selectedQty = qtyInput ? Math.min(Math.max(parseInt(qtyInput.value, 10) || 1, 1), stock) : 1;
+
             window.NatalartCart.addToCart({
                 id: art._id,
                 title: art.title,
                 price: art.price,
+                quantity: selectedQty,
+                maxQuantity: stock,
                 imageUrl: art.imageUrl,
                 sellerName: seller.name || 'Artista Natalart',
                 category: art.category

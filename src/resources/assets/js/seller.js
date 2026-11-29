@@ -9,7 +9,7 @@ const CATEGORY_LABELS = {
 
 const STATUS_LABELS = {
     available: 'Disponível',
-    sold: 'Vendida',
+    sold: 'Esgotada',
     inactive: 'Inativa'
 };
 
@@ -52,6 +52,7 @@ function startEdit(artwork) {
     document.getElementById('title').value = artwork.title || '';
     document.getElementById('category').value = artwork.category || '';
     document.getElementById('price').value = artwork.price ?? '';
+    document.getElementById('quantity').value = artwork.quantity ?? 1;
     document.getElementById('status').value = artwork.status || 'available';
     document.getElementById('dimensions').value = artwork.dimensions || '';
     document.getElementById('year').value = artwork.year || '';
@@ -100,6 +101,7 @@ function renderArtworks(artworks) {
             currency: 'BRL'
         });
 
+        const qty = art.quantity ?? 1;
         card.innerHTML = `
             <img src="${art.imageUrl}" alt="${art.title}">
             <div class="artwork-card-body">
@@ -108,7 +110,10 @@ function renderArtworks(artworks) {
                     <span>${CATEGORY_LABELS[art.category] || art.category}</span>
                     <span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span>
                 </div>
-                <p class="artwork-price">${formattedPrice}</p>
+                <div class="artwork-meta">
+                    <span class="artwork-price">${formattedPrice}</span>
+                    <span>Estoque: <strong>${qty}</strong></span>
+                </div>
                 <div class="artwork-actions">
                     <button type="button" class="btn-secondary edit-btn">Editar</button>
                     <button type="button" class="btn-danger delete-btn">Excluir</button>
@@ -157,6 +162,7 @@ artworkForm.addEventListener('submit', async (e) => {
         formData.append('title', document.getElementById('title').value.trim());
         formData.append('category', document.getElementById('category').value);
         formData.append('price', document.getElementById('price').value);
+        formData.append('quantity', document.getElementById('quantity').value);
         formData.append('status', document.getElementById('status').value);
         formData.append('dimensions', document.getElementById('dimensions').value.trim());
         const yearVal = document.getElementById('year').value;

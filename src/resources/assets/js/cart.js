@@ -24,7 +24,10 @@ function renderCart() {
     let total = 0;
 
     items.forEach((item) => {
-        total += Number(item.price || 0);
+        const qty = item.quantity || 1;
+        const maxQty = item.maxQuantity || qty;
+        total += Number(item.price || 0) * qty;
+
         const card = document.createElement('div');
         card.className = 'cart-item-card';
         card.innerHTML = `
@@ -32,10 +35,37 @@ function renderCart() {
             <div class="cart-item-info">
                 <h3><a href="/artwork?id=${item.id}" style="color: inherit;">${item.title}</a></h3>
                 <p style="font-size: 0.85rem; color: #555;">Artista: ${item.sellerName}</p>
-                <p style="font-weight: 600; margin-top: 4px;">${formatPrice(item.price)}</p>
+                <p style="font-weight: 600; margin-top: 4px;">${formatPrice(item.price)} x ${qty} = ${formatPrice(item.price * qty)}</p>
+                ${
+                    maxQty > 1
+                        ? `<div class="btn-group" style="margin-top: 8px; align-items: center;">
+                               <button type="button" class="btn-secondary btn-sm dec-qty-btn">-</button>
+                               <span>${qty} / ${maxQty}</span>
+                               <button type="button" class="btn-secondary btn-sm inc-qty-btn">+</button>
+                           </div>`
+                        : ''
+                }
             </div>
             <button type="button" class="btn-danger remove-item-btn">Remover</button>
         `;
+        const decBtn = card.querySelector('.dec-qty-btn');
+        const incBtn = card.querySelector('.inc-qty-btn');
+        if (decBtn) {
+            decBtn.addEventListener('click', () => {
+                if (qty > 1) {
+                    window.NatalartCart.updateQuantity(item.id, qty - 1);
+                    renderCart();
+                }
+            });
+        }
+        if (incBtn) {
+            incBtn.addEventListener('click', () => {
+                if (qty < maxQty) {
+                    window.NatalartCart.updateQuantity(item.id, qty + 1);
+                    renderCart();
+                }
+            });
+        }
         card.querySelector('.remove-item-btn').addEventListener('click', () => {
             window.NatalartCart.removeFromCart(item.id);
             renderCart();
@@ -63,7 +93,7 @@ document.getElementById('checkoutForm').addEventListener('submit', async (e) => 
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                artworkIds: items.map((i) => i.id),
+                items: items.map((i) => ({ artworkId: i.id, quantity: i.quantity || 1 })),
                 shippingAddress: {
                     street: document.getElementById('street').value.trim(),
                     neighborhood: document.getElementById('neighborhood').value.trim(),

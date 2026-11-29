@@ -114,6 +114,7 @@
                             <th>Artista</th>
                             <th>Categoria</th>
                             <th>Preço</th>
+                            <th>Estoque</th>
                             <th>Status</th>
                             <th>Ações</th>
                         </tr>
@@ -218,23 +219,27 @@
                         <input type="number" id="adminArtworkPrice" min="0" step="0.01" required>
                     </div>
                     <div class="form-field">
-                        <label for="adminArtworkStatus">Status</label>
-                        <select id="adminArtworkStatus">
-                            <option value="available">Disponível</option>
-                            <option value="sold">Vendida</option>
-                            <option value="inactive">Inativa</option>
-                        </select>
+                        <label for="adminArtworkQuantity">Quantidade em estoque *</label>
+                        <input type="number" id="adminArtworkQuantity" min="0" step="1" value="1" required>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-field">
+                        <label for="adminArtworkStatus">Status</label>
+                        <select id="adminArtworkStatus">
+                            <option value="available">Disponível</option>
+                            <option value="sold">Esgotada / Vendida</option>
+                            <option value="inactive">Inativa</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
                         <label for="adminArtworkDimensions">Dimensões</label>
                         <input type="text" id="adminArtworkDimensions" placeholder="Ex.: 60x80 cm">
                     </div>
-                    <div class="form-field">
-                        <label for="adminArtworkYear">Ano</label>
-                        <input type="number" id="adminArtworkYear" min="1900" max="2100">
-                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="adminArtworkYear">Ano</label>
+                    <input type="number" id="adminArtworkYear" min="1900" max="2100">
                 </div>
                 <div class="form-field">
                     <label for="adminArtworkDescription">Descrição *</label>

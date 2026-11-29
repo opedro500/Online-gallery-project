@@ -19,19 +19,37 @@ window.NatalartCart = {
     },
     addToCart(artwork) {
         const items = this.getCart();
-        if (items.some((item) => String(item.id) === String(artwork.id))) {
-            return false;
+        const qtyToAdd = Math.max(parseInt(artwork.quantity, 10) || 1, 1);
+        const maxQty = Math.max(parseInt(artwork.maxQuantity, 10) || qtyToAdd, 1);
+        const existing = items.find((item) => String(item.id) === String(artwork.id));
+
+        if (existing) {
+            existing.maxQuantity = maxQty;
+            existing.quantity = Math.min((existing.quantity || 1) + qtyToAdd, maxQty);
+            this.saveCart(items);
+            return true;
         }
+
         items.push({
             id: artwork.id,
             title: artwork.title,
             price: Number(artwork.price),
+            quantity: Math.min(qtyToAdd, maxQty),
+            maxQuantity: maxQty,
             imageUrl: artwork.imageUrl,
             sellerName: artwork.sellerName || 'Artista',
             category: artwork.category || ''
         });
         this.saveCart(items);
         return true;
+    },
+    updateQuantity(artworkId, newQty) {
+        const items = this.getCart();
+        const item = items.find((i) => String(i.id) === String(artworkId));
+        if (!item) return;
+        const maxQty = item.maxQuantity || 1;
+        item.quantity = Math.min(Math.max(parseInt(newQty, 10) || 1, 1), maxQty);
+        this.saveCart(items);
     },
     removeFromCart(artworkId) {
         const items = this.getCart().filter((item) => String(item.id) !== String(artworkId));
@@ -43,7 +61,7 @@ window.NatalartCart = {
     updateCartBadge() {
         const badge = document.getElementById('cart-count-badge');
         if (!badge) return;
-        const count = this.getCart().length;
+        const count = this.getCart().reduce((sum, item) => sum + (item.quantity || 1), 0);
         badge.textContent = String(count);
         badge.style.display = count > 0 ? 'inline-flex' : 'none';
     }

@@ -15,7 +15,7 @@ const CATEGORY_LABELS = {
 
 const STATUS_LABELS = {
     available: 'Disponível',
-    sold: 'Vendida',
+    sold: 'Esgotada',
     inactive: 'Inativa'
 };
 
@@ -193,7 +193,10 @@ async function openUserArtworksModal(userId) {
                         <span>${CATEGORY_LABELS[art.category] || art.category}</span>
                         <span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span>
                     </div>
-                    <p class="artwork-price">${formatCurrency(art.price)}</p>
+                    <div class="artwork-meta">
+                        <span class="artwork-price">${formatCurrency(art.price)}</span>
+                        <span>Estoque: <strong>${art.quantity ?? 1}</strong></span>
+                    </div>
                     <div class="artwork-actions">
                         <button type="button" class="btn-secondary edit-art-btn">Editar</button>
                         <button type="button" class="btn-danger delete-art-btn">Excluir</button>
@@ -319,19 +322,21 @@ async function loadArtworks() {
     tbody.innerHTML = '';
 
     if (!cachedArtworks.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhuma obra encontrada.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Nenhuma obra encontrada.</td></tr>';
         return;
     }
 
     cachedArtworks.forEach((art) => {
         const tr = document.createElement('tr');
         const sellerName = art.seller?.name || 'Desconhecido';
+        const qty = art.quantity ?? 1;
         tr.innerHTML = `
             <td><img class="table-thumb" src="${art.imageUrl}" alt="${art.title}"></td>
             <td>${art.title}</td>
             <td>${sellerName}</td>
             <td>${CATEGORY_LABELS[art.category] || art.category}</td>
             <td>${formatCurrency(art.price)}</td>
+            <td><strong>${qty}</strong></td>
             <td><span class="role-badge">${STATUS_LABELS[art.status] || art.status}</span></td>
             <td>
                 <div class="table-actions">
@@ -373,6 +378,7 @@ async function openArtworkModal(artwork) {
         document.getElementById('adminArtworkTitle').value = artwork.title || '';
         document.getElementById('adminArtworkCategory').value = artwork.category || '';
         document.getElementById('adminArtworkPrice').value = artwork.price ?? '';
+        document.getElementById('adminArtworkQuantity').value = artwork.quantity ?? 1;
         document.getElementById('adminArtworkStatus').value = artwork.status || 'available';
         document.getElementById('adminArtworkDimensions').value = artwork.dimensions || '';
         document.getElementById('adminArtworkYear').value = artwork.year || '';
@@ -410,6 +416,7 @@ document.getElementById('adminArtworkForm').addEventListener('submit', async (e)
     formData.append('title', document.getElementById('adminArtworkTitle').value.trim());
     formData.append('category', document.getElementById('adminArtworkCategory').value);
     formData.append('price', document.getElementById('adminArtworkPrice').value);
+    formData.append('quantity', document.getElementById('adminArtworkQuantity').value);
     formData.append('status', document.getElementById('adminArtworkStatus').value);
     formData.append('dimensions', document.getElementById('adminArtworkDimensions').value.trim());
     const yearVal = document.getElementById('adminArtworkYear').value;

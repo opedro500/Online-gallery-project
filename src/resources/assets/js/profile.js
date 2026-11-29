@@ -85,7 +85,7 @@ async function loadPurchases() {
                             <div class="order-item-mini">
                                 <img src="${item.imageUrl}" alt="${item.title}">
                                 <div>
-                                    <strong>${item.title}</strong>
+                                    <strong>${item.title} (${item.quantity || 1}x)</strong>
                                     <p style="font-size: 0.85rem; color: #555;">
                                         Artista: ${item.seller?.name || 'Natalart'} • ${formatCurrency(item.price)}
                                     </p>
@@ -135,7 +135,7 @@ async function loadSales() {
                             <div class="order-item-mini">
                                 <img src="${item.imageUrl}" alt="${item.title}">
                                 <div>
-                                    <strong>${item.title}</strong>
+                                    <strong>${item.title} (${item.quantity || 1}x)</strong>
                                     <p style="font-size: 0.85rem; color: #555;">${formatCurrency(item.price)}</p>
                                 </div>
                             </div>

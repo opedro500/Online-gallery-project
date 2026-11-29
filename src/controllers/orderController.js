@@ -1,57 +1,120 @@
 const Order = require('../models/Order');
 const Artwork = require('../models/Artwork');
 
-exports.createOrder = async (req, res) => {
-    try {
-        const { artworkIds, shippingAddress } = req.body;
+function normalizeOrderItems(body) {
+    if (Array.isArray(body.items) && body.items.length > 0) {
+        const grouped = new Map();
+        for (const entry of body.items) {
+            const id = String(entry.artworkId || entry.id || '').trim();
+            const qty = parseInt(entry.quantity, 10) || 1;
+            if (!id || qty < 1) return null;
+            grouped.set(id, (grouped.get(id) || 0) + qty);
+        }
+        return [...grouped.entries()].map(([artworkId, quantity]) => ({ artworkId, quantity }));
+    }
 
-        if (!Array.isArray(artworkIds) || artworkIds.length === 0) {
-            return res.status(400).json({ error: 'O carrinho está vazio.' });
+    if (Array.isArray(body.artworkIds) && body.artworkIds.length > 0) {
+        const grouped = new Map();
+        for (const rawId of body.artworkIds) {
+            const id = String(rawId).trim();
+            if (!id) return null;
+            grouped.set(id, (grouped.get(id) || 0) + 1);
+        }
+        return [...grouped.entries()].map(([artworkId, quantity]) => ({ artworkId, quantity }));
+    }
+
+    return [];
+}
+
+exports.createOrder = async (req, res) => {
+    const decremented = [];
+
+    try {
+        const { shippingAddress } = req.body;
+        const requestedItems = normalizeOrderItems(req.body);
+
+        if (!requestedItems || requestedItems.length === 0) {
+            return res.status(400).json({ error: 'O carrinho está vazio ou contém quantidades inválidas.' });
         }
 
         if (!shippingAddress || !shippingAddress.street?.trim() || !shippingAddress.neighborhood?.trim()) {
             return res.status(400).json({ error: 'Informe o endereço e o bairro para entrega.' });
         }
 
-        const uniqueIds = [...new Set(artworkIds.map(String))];
+        const uniqueIds = requestedItems.map((i) => i.artworkId);
         const artworks = await Artwork.find({ _id: { $in: uniqueIds } });
 
         if (artworks.length !== uniqueIds.length) {
             return res.status(404).json({ error: 'Uma ou mais obras do carrinho não foram encontradas.' });
         }
 
-        const unavailable = artworks.filter((a) => a.status !== 'available');
-        if (unavailable.length > 0) {
-            const titles = unavailable.map((a) => a.title).join(', ');
-            return res.status(409).json({ error: `Obra(s) indisponível(is): ${titles}.` });
+        const artworkMap = new Map(artworks.map((a) => [String(a._id), a]));
+
+        for (const reqItem of requestedItems) {
+            const art = artworkMap.get(reqItem.artworkId);
+            const currentQty = art.quantity ?? 1;
+
+            if (art.seller.equals(req.user._id)) {
+                return res.status(400).json({ error: `Você não pode comprar sua própria obra: ${art.title}.` });
+            }
+
+            if (art.status !== 'available' || currentQty < 1) {
+                return res.status(409).json({ error: `Obra esgotada ou indisponível: ${art.title}.` });
+            }
+
+            if (reqItem.quantity > currentQty) {
+                return res.status(409).json({
+                    error: `Estoque insuficiente para "${art.title}" (disponível: ${currentQty}).`
+                });
+            }
         }
 
-        const ownArtworks = artworks.filter((a) => a.seller.equals(req.user._id));
-        if (ownArtworks.length > 0) {
-            const titles = ownArtworks.map((a) => a.title).join(', ');
-            return res.status(400).json({ error: `Você não pode comprar sua própria obra: ${titles}.` });
+        // Baixa atômica de estoque por obra
+        for (const reqItem of requestedItems) {
+            const art = artworkMap.get(reqItem.artworkId);
+            if (art.quantity === undefined) {
+                await Artwork.updateOne({ _id: art._id, quantity: { $exists: false } }, { $set: { quantity: 1 } });
+            }
+
+            const updated = await Artwork.findOneAndUpdate(
+                { _id: reqItem.artworkId, status: 'available', quantity: { $gte: reqItem.quantity } },
+                { $inc: { quantity: -reqItem.quantity } },
+                { new: true }
+            );
+
+            if (!updated) {
+                // Reverte baixas anteriores em caso de concorrência
+                for (const prev of decremented) {
+                    await Artwork.updateOne(
+                        { _id: prev.artworkId },
+                        { $inc: { quantity: prev.quantity }, $set: { status: 'available' } }
+                    );
+                }
+                return res.status(409).json({
+                    error: `Estoque insuficiente para "${art.title}". Atualize seu carrinho e tente novamente.`
+                });
+            }
+
+            decremented.push(reqItem);
+
+            if (updated.quantity <= 0) {
+                await Artwork.updateOne({ _id: updated._id }, { $set: { quantity: 0, status: 'sold' } });
+            }
         }
 
-        const updateResult = await Artwork.updateMany(
-            { _id: { $in: uniqueIds }, status: 'available' },
-            { $set: { status: 'sold' } }
-        );
+        const items = requestedItems.map((reqItem) => {
+            const art = artworkMap.get(reqItem.artworkId);
+            return {
+                artwork: art._id,
+                seller: art.seller,
+                title: art.title,
+                price: art.price,
+                quantity: reqItem.quantity,
+                imageUrl: art.imageUrl
+            };
+        });
 
-        if (updateResult.modifiedCount !== uniqueIds.length) {
-            return res.status(409).json({
-                error: 'Uma ou mais obras acabaram de ser vendidas. Atualize seu carrinho e tente novamente.'
-            });
-        }
-
-        const items = artworks.map((art) => ({
-            artwork: art._id,
-            seller: art.seller,
-            title: art.title,
-            price: art.price,
-            imageUrl: art.imageUrl
-        }));
-
-        const totalPrice = items.reduce((sum, item) => sum + item.price, 0);
+        const totalPrice = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
         const order = await Order.create({
             buyer: req.user._id,
@@ -73,6 +136,12 @@ exports.createOrder = async (req, res) => {
             order
         });
     } catch (error) {
+        for (const prev of decremented) {
+            await Artwork.updateOne(
+                { _id: prev.artworkId },
+                { $inc: { quantity: prev.quantity }, $set: { status: 'available' } }
+            ).catch(() => {});
+        }
         if (error.name === 'CastError') {
             return res.status(400).json({ error: 'ID de obra inválido no carrinho.' });
         }
@@ -102,7 +171,7 @@ exports.getMySales = async (req, res) => {
 
         const sales = orders.map((order) => {
             const myItems = order.items.filter((item) => String(item.seller) === String(sellerId));
-            const sellerTotal = myItems.reduce((sum, item) => sum + item.price, 0);
+            const sellerTotal = myItems.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0);
             return {
                 _id: order._id,
                 createdAt: order.createdAt,

@@ -5,6 +5,7 @@ const orderItemSchema = new mongoose.Schema({
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     title: { type: String, required: true },
     price: { type: Number, required: true, min: 0 },
+    quantity: { type: Number, required: true, default: 1, min: 1 },
     imageUrl: { type: String, required: true }
 }, { _id: false });
 

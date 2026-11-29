@@ -264,6 +264,30 @@ header.admin-topbar nav.admin-nav-tabs {
     border-color: #c62828;
 }
 
+.role-badge.status-paid {
+    background-color: var(--color-yellow-500);
+    color: var(--color-blue-800);
+    border-color: var(--color-blue-800);
+}
+
+.role-badge.status-shipped {
+    background-color: #1976d2;
+    color: #fff;
+    border-color: #1976d2;
+}
+
+.role-badge.status-delivered {
+    background-color: #2e7d32;
+    color: #fff;
+    border-color: #2e7d32;
+}
+
+.role-badge.status-cancelled {
+    background-color: #c62828;
+    color: #fff;
+    border-color: #c62828;
+}
+
 /* Modal */
 .modal-backdrop {
     position: fixed;

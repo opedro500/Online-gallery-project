@@ -185,6 +185,10 @@ exports.updateMe = async (req, res) => {
             removeLocalUpload(oldAvatar);
         }
 
+        if (user.roles.includes('seller') && !String(user.district || '').trim()) {
+            return res.status(400).json({ error: 'O bairro é obrigatório para usuários com papel de Artista.' });
+        }
+
         await user.save();
 
         res.json({
@@ -266,7 +270,8 @@ exports.getAdminStats = async (req, res) => {
             totalAdmins,
             totalArtworks,
             availableArtworks,
-            soldArtworks
+            soldArtworks,
+            totalOrders
         ] = await Promise.all([
             User.countDocuments(),
             User.countDocuments({ roles: 'buyer' }),
@@ -274,7 +279,8 @@ exports.getAdminStats = async (req, res) => {
             User.countDocuments({ roles: 'admin' }),
             Artwork.countDocuments(),
             Artwork.countDocuments({ status: 'available' }),
-            Artwork.countDocuments({ status: 'sold' })
+            Artwork.countDocuments({ status: 'sold' }),
+            Order.countDocuments()
         ]);
 
         res.json({
@@ -284,7 +290,8 @@ exports.getAdminStats = async (req, res) => {
             totalAdmins,
             totalArtworks,
             availableArtworks,
-            soldArtworks
+            soldArtworks,
+            totalOrders
         });
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -389,6 +396,10 @@ exports.updateUser = async (req, res) => {
                 return res.status(400).json({ error: 'Você não pode remover sua própria permissão de admin.' });
             }
             user.roles = normalized;
+        }
+
+        if (user.roles.includes('seller') && !String(user.district || '').trim()) {
+            return res.status(400).json({ error: 'O bairro é obrigatório para usuários com papel de Artista.' });
         }
 
         await user.save();

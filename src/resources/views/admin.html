@@ -22,6 +22,7 @@
                 <button type="button" class="admin-tab-btn active" data-tab="dashboard">Dashboard</button>
                 <button type="button" class="admin-tab-btn" data-tab="users">Usuários</button>
                 <button type="button" class="admin-tab-btn" data-tab="artworks">Obras</button>
+                <button type="button" class="admin-tab-btn" data-tab="orders">Pedidos</button>
             </nav>
 
             <div class="admin-user-actions">
@@ -124,7 +125,55 @@
                 </table>
             </div>
         </section>
+
+        <!-- Pedidos -->
+        <section id="tab-orders" class="admin-section">
+            <div class="section-header">
+                <h1>Gestão de Pedidos</h1>
+            </div>
+
+            <div class="toolbar">
+                <input type="text" id="orderSearchInput" placeholder="Buscar por comprador, e-mail, obra ou ID...">
+                <select id="orderStatusFilter">
+                    <option value="">Todos os status</option>
+                    <option value="paid">Pago</option>
+                    <option value="shipped">Enviado</option>
+                    <option value="delivered">Entregue</option>
+                    <option value="cancelled">Cancelado</option>
+                </select>
+                <button type="button" id="filterOrdersBtn" class="btn-primary">Filtrar</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Pedido</th>
+                            <th>Comprador</th>
+                            <th>Itens</th>
+                            <th>Entrega</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody"></tbody>
+                </table>
+            </div>
+        </section>
         </main>
+    </div>
+
+    <!-- Modal: Detalhes do Pedido -->
+    <div id="orderDetailsModal" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="orderDetailsModalTitle">Detalhes do Pedido</h2>
+                <button type="button" class="modal-close" data-close="orderDetailsModal">&times;</button>
+            </div>
+            <div id="orderDetailsModalInfo"></div>
+            <div id="orderDetailsModalItems" class="modal-artworks-grid"></div>
+        </div>
     </div>
 
     <!-- Modal: Obras do Usuário -->
@@ -158,8 +207,8 @@
                 </div>
                 <div class="form-row">
                     <div class="form-field">
-                        <label for="editUserDistrict">Bairro</label>
-                        <input type="text" id="editUserDistrict">
+                        <label for="editUserDistrict" id="editUserDistrictLabel">Bairro</label>
+                        <input type="text" id="editUserDistrict" placeholder="Ex.: Tirol, Candelária, Lagoa Nova">
                     </div>
                     <div class="form-field">
                         <label for="editUserRoleMode">Perfil / Role *</label>

@@ -2,8 +2,9 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const path = require('path');
-const multer = require('multer');
 const connectDB = require('./config/db');
 
 const artworkRoutes = require('./routes/artworkRoutes');
@@ -14,15 +15,30 @@ const {
     authorizePage,
     redirectIfAuthenticated
 } = require('./middlewares/authMiddleware');
+const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
 const app = express();
 const viewsDir = path.join(__dirname, 'resources', 'views');
 
 connectDB();
 
+// Cabeçalhos de segurança HTTP (CSP desabilitada para permitir CDNs/preview inline atuais)
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
 app.use(express.json());
 app.use(cookieParser());
+
+// Limitação de tentativas para rotas de autenticação
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.' }
+});
+
+app.use('/api/users/login', authLimiter);
+app.use('/api/users/register', authLimiter);
 
 // Assets estáticos, componentes e uploads públicos
 app.use('/assets', express.static(path.join(__dirname, 'resources', 'assets')));
@@ -71,19 +87,9 @@ app.get(['/admin', '/admin.html'], authenticatePage, authorizePage('admin'), (re
     res.sendFile(path.join(viewsDir, 'admin.html'));
 });
 
-// Tratamento de erros de upload (Multer)
-app.use((err, req, res, next) => {
-    if (err instanceof multer.MulterError) {
-        if (err.code === 'LIMIT_FILE_SIZE') {
-            return res.status(400).json({ error: 'Arquivo muito grande. Verifique o limite permitido.' });
-        }
-        return res.status(400).json({ error: err.message });
-    }
-    if (err && err.message && err.message.includes('Formato de imagem inválido')) {
-        return res.status(400).json({ error: err.message });
-    }
-    next(err);
-});
+// 404 e tratamento centralizado de erros
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
